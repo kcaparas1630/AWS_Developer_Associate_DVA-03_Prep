@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glossary · DVA-C03</title><link rel="stylesheet" href="../assets/style.css"></head>
+<body><main>
+<div class="crumbs"><a href="../index.html">Course home</a> · Reference</div>
+<h1>Glossary</h1>
+<p class="subtitle">The terms every lesson uses, with one meaning each. It grows as lessons are added.</p>
+
+<h2>Identity &amp; credentials <span class="tag">Lesson 1</span></h2>
+<table>
+<tr><th style="width:28%">Term</th><th>Meaning</th></tr>
+<tr><td>Principal</td><td>Something that can make a request to AWS: an IAM user, an IAM role session, the root user, or an AWS service.</td></tr>
+<tr><td>Long-term credentials</td><td>An IAM user's access key ID (<code>AKIA…</code>) and secret access key. They never expire on their own. Avoid them for code running on AWS.</td></tr>
+<tr><td>Temporary credentials</td><td>An access key ID (<code>ASIA…</code>), a secret access key and a <strong>session token</strong>, issued by STS, that expire.</td></tr>
+<tr><td>Credential provider chain</td><td>The fixed order in which the CLI and SDKs look for credentials: explicit → environment variables → shared files → container role → EC2 instance profile. The first match wins.</td></tr>
+<tr><td>IAM role</td><td>An identity with permissions but no long-term credentials. You <em>assume</em> it to get temporary credentials.</td></tr>
+<tr><td>Trust policy</td><td>The resource-based policy on a role that says <em>who</em> may assume it.</td></tr>
+<tr><td>Permissions policy</td><td>An identity-based policy that says <em>what</em> a user or role may do.</td></tr>
+<tr><td>AWS STS</td><td>AWS Security Token Service. It issues temporary credentials (<code>AssumeRole</code>, <code>AssumeRoleWithWebIdentity</code>, <code>GetSessionToken</code>…).</td></tr>
+<tr><td>Role chaining</td><td>Using one role's temporary credentials to assume another role. These sessions are limited to 1 hour.</td></tr>
+<tr><td>Instance profile</td><td>The container that attaches an IAM role to an EC2 instance. Credentials arrive through the instance metadata service.</td></tr>
+<tr><td>Task role (ECS)</td><td>The role whose credentials the <em>application code</em> in an ECS task uses.</td></tr>
+<tr><td>Task execution role (ECS)</td><td>The role the <em>ECS agent</em> uses to pull images from ECR and send logs. Your code doesn't use it.</td></tr>
+<tr><td>Execution role (Lambda)</td><td>The role a Lambda function's code runs as. The runtime puts its credentials in environment variables.</td></tr>
+<tr><td><code>get-caller-identity</code></td><td>STS call that returns who you are (account, user ID, ARN). It needs no permissions.</td></tr>
+</table>
+</main></body></html>
