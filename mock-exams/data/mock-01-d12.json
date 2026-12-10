@@ -1,0 +1,948 @@
+[
+ {
+  "id": "m1-d1-01",
+  "domain": 1,
+  "skill": "1.1.1",
+  "type": "single",
+  "select": 1,
+  "stem": "An e-commerce web tier sends each new order to an order-fulfillment service through a synchronous HTTP call. During flash sales the fulfillment service slows down, the calls time out, and some orders are lost. Fulfillment can complete several minutes after checkout. Which change decouples the components and prevents lost orders with the LEAST operational overhead?",
+  "options": [
+   "Place an Application Load Balancer in front of the fulfillment service and add targets during sales events.",
+   "Raise the HTTP client timeout in the web tier and retry every failed call up to ten times in a loop.",
+   "Have the web tier send each order to an Amazon SQS queue and have the fulfillment service poll the queue.",
+   "Write each order to an Amazon ElastiCache cluster that the fulfillment service reads once every minute."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Amazon SQS lets the web tier hand off each order and return immediately, while the fulfillment service consumes messages at its own pace. Messages are stored durably until they are processed and deleted, so traffic spikes no longer cause lost orders. This asynchronous pattern is the standard way to loosely couple a producer and a slower consumer when the work does not need to finish inside the request.",
+  "why": [
+   "Incorrect: a load balancer spreads load but the call is still synchronous, so a slow backend still causes timeouts and lost orders.",
+   "Incorrect: longer timeouts and aggressive retries keep the components tightly coupled and add even more load on a struggling service.",
+   "Correct: a managed SQS queue durably buffers orders so the producer no longer depends on the consumer being available or fast.",
+   "Incorrect: an in-memory cache is not a durable message buffer and gives no delivery, visibility timeout, or retry semantics."
+  ],
+  "ref": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html"
+ },
+ {
+  "id": "m1-d1-02",
+  "domain": 1,
+  "skill": "1.1.3",
+  "type": "single",
+  "select": 1,
+  "stem": "A Lambda function writes to an Amazon DynamoDB table and occasionally receives ProvisionedThroughputExceededException errors during traffic bursts. A developer added a loop that retries the write immediately, and the throttling got worse. What should the developer do to make the function more resilient?",
+  "options": [
+   "Retry the failed write in a tight loop with no delay until DynamoDB accepts the request.",
+   "Use the SDK's built-in retries with exponential backoff and jitter, and tune max attempts.",
+   "Lower the function's memory setting so that the function sends write requests more slowly.",
+   "Catch the exception and return a success response so the caller does not see the failure."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "AWS SDKs retry throttling errors automatically using exponential backoff with full jitter, so each successive retry waits longer and clients do not retry in lockstep. The developer should remove the custom tight loop and configure the SDK retry mode and maximum attempts instead. Backoff with jitter is the recommended pattern for transient and throttling errors against any AWS API.",
+  "why": [
+   "Incorrect: immediate retries add load at the worst moment and are the reason throttling got worse.",
+   "Correct: spacing retries out exponentially with random jitter gives the table time to recover and avoids synchronized retry storms.",
+   "Incorrect: memory size changes CPU allocation, not request pacing, and is not a reliable throttling control.",
+   "Incorrect: hiding the error silently drops data and does nothing to make the write succeed."
+  ],
+  "ref": "https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html"
+ },
+ {
+  "id": "m1-d1-03",
+  "domain": 1,
+  "skill": "1.1.4",
+  "type": "single",
+  "select": 1,
+  "stem": "A company exposes a REST API in Amazon API Gateway that uses a Lambda proxy integration. Many clients send POST requests whose JSON bodies are missing required fields, and the Lambda function spends time and money rejecting them. The developer wants API Gateway to reject these requests before the function is invoked. Which solution requires the LEAST effort?",
+  "options": [
+   "Add a mapping template to the integration response that strips invalid fields from the body.",
+   "Define a model with a JSON schema for the body and enable a request validator on the method.",
+   "Attach an AWS WAF rate-based rule to the API stage that blocks clients sending bad requests.",
+   "Add a Lambda authorizer that parses the request body and denies requests with missing fields."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "REST APIs in API Gateway support basic request validation: you attach a model (a JSON schema) to the method request and enable a validator for the body, parameters, or both. Requests that fail validation receive a 400 Bad Request response from API Gateway, so the backend is never called. This is configuration only and needs no extra code.",
+  "why": [
+   "Incorrect: integration response templates transform the backend's response, so the function would still be invoked.",
+   "Correct: API Gateway validates the body against the model and returns a 400 error without invoking the backend.",
+   "Incorrect: rate-based rules limit request volume per client; they do not check JSON body structure.",
+   "Incorrect: a Lambda authorizer adds another function to maintain and is meant for authorization, not schema validation."
+  ],
+  "ref": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-method-request-validation.html"
+ },
+ {
+  "id": "m1-d1-04",
+  "domain": 1,
+  "skill": "1.1.6",
+  "type": "single",
+  "select": 1,
+  "stem": "A company collects telemetry from 50,000 IoT devices. Records from each device must be processed in the order they were produced. Three independent applications must read the same records, and the team must be able to reprocess data from the previous 24 hours after a bug fix. Which AWS service and configuration meet these requirements?",
+  "options": [
+   "An Amazon SQS standard queue for each application, with the devices writing to all three queues.",
+   "An Amazon SNS standard topic with one Amazon SQS standard queue subscribed for each application.",
+   "An Amazon Data Firehose stream that delivers records directly to each of the three applications.",
+   "Amazon Kinesis Data Streams with the device ID used as the partition key for each record."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Kinesis Data Streams keeps the order of records within a shard, and the partition key decides the shard, so using the device ID keeps each device's records ordered. Many consumer applications can read the same stream independently, each tracking its own position. Because records stay in the stream for the retention period (24 hours by default), consumers can go back and reprocess them.",
+  "why": [
+   "Incorrect: standard queues do not guarantee ordering, and a message is gone once a consumer deletes it, so it cannot be replayed.",
+   "Incorrect: standard topics and queues do not preserve order, and consumed messages cannot be replayed later.",
+   "Incorrect: Firehose delivers to storage and analytics destinations, not to custom consumers, and does not support replay.",
+   "Correct: records with the same partition key go to the same shard in order, multiple consumers can read the stream, and records can be re-read during the retention period."
+  ],
+  "ref": "https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html"
+ },
+ {
+  "id": "m1-d1-05",
+  "domain": 1,
+  "skill": "1.1.5",
+  "type": "single",
+  "select": 1,
+  "stem": "A developer writes a script that uses the AWS SDK to call the S3 ListObjectsV2 operation on a bucket that contains 25,000 objects. The script processes only the first 1,000 objects and then exits without errors. How should the developer fix the script?",
+  "options": [
+   "Add the s3:ListBucket permission for every prefix in the bucket to the script's IAM policy.",
+   "Wait a few minutes for S3 listings to become consistent and then call ListObjectsV2 again.",
+   "Raise the SDK client's socket timeout so that the full listing can be returned in one response.",
+   "Use the SDK paginator, or pass the ContinuationToken from each response, until IsTruncated is false."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "ListObjectsV2 returns up to 1,000 keys per request and sets IsTruncated to true when more keys exist, along with a NextContinuationToken. The script must keep calling the API with that token, or use the SDK's built-in paginator, which handles the loop. Paginated responses are common across AWS APIs, and application code must expect them.",
+  "why": [
+   "Incorrect: a permissions problem would cause an AccessDenied error, not a cleanly truncated result.",
+   "Incorrect: S3 listings are strongly consistent, and waiting does not change the 1,000-key page size.",
+   "Incorrect: the response is limited by the page size, not by a client timeout.",
+   "Correct: ListObjectsV2 returns at most 1,000 keys per call, so the script must request the following pages."
+  ],
+  "ref": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html"
+ },
+ {
+  "id": "m1-d1-06",
+  "domain": 1,
+  "skill": "1.1.8",
+  "type": "single",
+  "select": 1,
+  "stem": "A photo-sharing application stores uploads in an Amazon S3 bucket. Each new object must trigger three independent processes: thumbnail generation, content moderation, and metadata indexing. Each process must retry on its own and work at its own pace, and the team expects to add more processes later without changing the bucket's notification configuration. Which design meets these requirements?",
+  "options": [
+   "Send an S3 event notification to an Amazon SNS topic and subscribe one Amazon SQS queue for each process.",
+   "Create three S3 event notifications with the same event type and prefix, each targeting a Lambda function.",
+   "Invoke one Lambda function from the S3 event and have it call the three processes one after another.",
+   "Run a scheduled job on Amazon EC2 that lists new objects each minute and calls each of the processes."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "The S3-to-SNS-to-SQS fan-out pattern sends one bucket event to many consumers. Each SQS queue buffers messages for its own consumer, so every process retries and scales independently. New processes only need a new queue subscribed to the topic, and the bucket's notification configuration stays the same.",
+  "why": [
+   "Correct: SNS fans the single event out to independent SQS queues, and new subscribers can be added without touching the bucket.",
+   "Incorrect: S3 rejects notification configurations that overlap on the same event type and prefix, and adding processes would mean changing the bucket.",
+   "Incorrect: a single sequential function couples the processes so one failure or slow step affects the others.",
+   "Incorrect: polling adds delay and operational overhead and is not event-driven."
+  ],
+  "ref": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventNotifications.html"
+ },
+ {
+  "id": "m1-d1-07",
+  "domain": 1,
+  "skill": "1.1.9",
+  "type": "single",
+  "select": 1,
+  "stem": "A development team uses Kiro to build a new payments feature. Before the AI agent writes any code, the tech lead wants it to produce user stories with acceptance criteria, a technical design with sequence diagrams, and a list of discrete implementation tasks that the team can review and then track. Which Kiro capability should the team use?",
+  "options": [
+   "Create a spec for the feature so Kiro generates requirements, design, and task documents.",
+   "Create an agent hook that runs when a file is saved and generates the design documents.",
+   "Add steering files that describe the team's coding conventions and preferred libraries.",
+   "Write the feature by hand and rely on inline code completions to fill in the details."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Kiro's spec-driven development turns a feature idea into three artifacts: requirements.md with user stories and acceptance criteria, design.md with the architecture and sequence diagrams, and tasks.md with trackable implementation tasks. The team can review each phase before Kiro writes code. Hooks and steering files support the workflow but do not create these planning documents.",
+  "why": [
+   "Correct: Kiro specs produce requirements.md, design.md, and tasks.md and track the progress of each task.",
+   "Incorrect: hooks automate actions when events occur, such as running a linter on save; they do not drive a planning workflow.",
+   "Incorrect: steering files give the agent lasting project context but do not create requirements, a design, or a task plan.",
+   "Incorrect: inline completions help with code as it is typed and skip the structured planning the lead wants."
+  ],
+  "ref": "https://kiro.dev/docs/specs/"
+ },
+ {
+  "id": "m1-d1-08",
+  "domain": 1,
+  "skill": "1.1.10",
+  "type": "single",
+  "select": 1,
+  "stem": "An application calls one foundation model in Amazon Bedrock by using the InvokeModel API with a request body specific to that model. The team wants to compare models from several providers and to support multi-turn conversations and tool use, with as few code changes as possible when they switch models. What should the developer do?",
+  "options": [
+   "Fine-tune each candidate model so that all of them accept the same request body as the current one.",
+   "Use the Bedrock Converse API, which provides a consistent message format across supported models.",
+   "Purchase Provisioned Throughput for each candidate model and continue to call the InvokeModel API.",
+   "Create a Bedrock knowledge base to translate each request into the format required by each model."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "The Converse API (and ConverseStream) gives a single interface for sending messages, system prompts, inference parameters, and tool definitions to any model that supports it. Because the format is the same across providers, the application can switch models by changing the model ID. InvokeModel requires a request body in each model provider's own format.",
+  "why": [
+   "Incorrect: fine-tuning changes model behavior, not the API request schema, and adds cost and effort.",
+   "Correct: Converse uses one request and response structure for messages and tool use, so switching models is mostly a change of model ID.",
+   "Incorrect: Provisioned Throughput reserves capacity; it does not change model-specific request formats.",
+   "Incorrect: knowledge bases add retrieval-augmented generation from your data; they do not translate request formats."
+  ],
+  "ref": "https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html"
+ },
+ {
+  "id": "m1-d1-09",
+  "domain": 1,
+  "skill": "1.2.1",
+  "type": "multi",
+  "select": 2,
+  "stem": "A developer must update a Lambda function so it can query an Amazon RDS for MySQL database that runs in private subnets of a VPC. The function does not currently have any VPC configuration. Which TWO actions are required? (Select TWO.)",
+  "options": [
+   "Give the execution role permissions to manage network interfaces, such as the AWSLambdaVPCAccessExecutionRole policy.",
+   "Attach an internet gateway to the private subnets so the function can reach the database endpoint.",
+   "Configure the function with private subnet IDs and a security group that the database security group allows.",
+   "Assign an Elastic IP address to the function so the database security group can allow that address.",
+   "Enable provisioned concurrency on the function so that it receives a static private IP address."
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "To reach resources in a VPC, a Lambda function must be configured with subnets and security groups, and Lambda creates network interfaces there for it. The execution role needs EC2 network interface permissions, which the AWSLambdaVPCAccessExecutionRole managed policy provides. The database's security group must then allow inbound traffic from the function's security group on the database port.",
+  "why": [
+   "Correct: Lambda uses the execution role to create and manage the network interfaces it uses to reach the VPC.",
+   "Incorrect: an internet gateway is not needed for private traffic inside the VPC and would make the subnets public.",
+   "Correct: Lambda needs subnets and security groups to create network interfaces in the VPC, and the database must accept traffic from that security group.",
+   "Incorrect: Lambda functions cannot be given Elastic IP addresses, and the database is reached over private addresses.",
+   "Incorrect: provisioned concurrency pre-initializes execution environments; it has nothing to do with VPC networking."
+  ],
+  "ref": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html"
+ },
+ {
+  "id": "m1-d1-10",
+  "domain": 1,
+  "skill": "1.2.2",
+  "type": "single",
+  "select": 1,
+  "stem": "A Lambda function is invoked asynchronously by Amazon EventBridge and writes to a legacy relational database that supports at most 50 concurrent connections. During spikes, the function scales to hundreds of concurrent executions and the database refuses connections. Other functions in the account must not be affected. What should the developer configure?",
+  "options": [
+   "Set provisioned concurrency of 50 on the function so that 50 environments are always initialized.",
+   "Set reserved concurrency of 50 on the function so it can never run more than 50 instances at once.",
+   "Increase the function timeout to 15 minutes so that each execution waits for a free connection.",
+   "Decrease the function memory to 128 MB so that each execution uses fewer database connections."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Reserved concurrency sets the maximum number of concurrent instances for a function and also sets that capacity aside from the account's pool, so other functions are not affected. With a limit of 50, the function cannot open more connections than the database allows. For asynchronous invocations, Lambda queues throttled events and retries them, so events are not lost.",
+  "why": [
+   "Incorrect: provisioned concurrency keeps environments warm but does not stop the function from scaling beyond that number.",
+   "Correct: reserved concurrency caps the function's concurrent executions, and throttled asynchronous events are retried by Lambda.",
+   "Incorrect: a longer timeout keeps executions open longer and makes connection exhaustion worse.",
+   "Incorrect: memory size does not control how many connections or concurrent executions there are."
+  ],
+  "ref": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html"
+ },
+ {
+  "id": "m1-d1-11",
+  "domain": 1,
+  "skill": "1.2.3",
+  "type": "single",
+  "select": 1,
+  "stem": "A Lambda function is invoked asynchronously. Today, events that still fail after all retries go to a dead-letter queue, but the operations team says the messages contain only the original event and not the error message or stack trace. The team wants failed events sent to an Amazon SQS queue together with details about the invocation and the error. What should the developer do?",
+  "options": [
+   "Set the asynchronous maximum retry attempts to 10 so that fewer events reach the queue.",
+   "Configure an on-failure destination for asynchronous invocations that targets the SQS queue.",
+   "Turn on AWS X-Ray active tracing so that failed event payloads are copied to the queue.",
+   "Configure an on-success destination and filter the records for responses with errors."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Lambda destinations for asynchronous invocations send an invocation record that contains the original request payload, request context, and response context and payload, including the function error. A dead-letter queue receives only the event itself. Configuring an on-failure destination that targets the SQS queue gives the team the error details they need.",
+  "why": [
+   "Incorrect: asynchronous invocations allow at most 2 retries, and more retries would not add error details.",
+   "Correct: destination records include the request payload plus context and response details such as the error.",
+   "Incorrect: X-Ray records traces for analysis; it does not deliver event payloads to SQS.",
+   "Incorrect: on-success destinations receive only successful invocations, so failures would never arrive."
+  ],
+  "ref": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-retain-records.html"
+ },
+ {
+  "id": "m1-d1-12",
+  "domain": 1,
+  "skill": "1.2.4",
+  "type": "single",
+  "select": 1,
+  "stem": "A Lambda function processes messages from an Amazon SQS queue with a batch size of 10. When one message in a batch fails, the whole batch returns to the queue, and the messages that succeeded are processed again. The developer must keep the batch size of 10 and stop reprocessing successful messages. What should the developer do?",
+  "options": [
+   "Set the queue's visibility timeout to six times the function timeout to avoid duplicate deliveries.",
+   "Enable ReportBatchItemFailures on the event source mapping and return the IDs of failed messages.",
+   "Configure a dead-letter queue on the source queue with a maxReceiveCount value of 1.",
+   "Replace the standard queue with a FIFO queue so that each message is delivered exactly once."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "When ReportBatchItemFailures is turned on for the event source mapping, the function returns a batchItemFailures list with the message IDs that failed. Lambda then deletes the other messages from the queue and only the failed ones become visible again for retry. Without it, any error makes the entire batch visible again.",
+  "why": [
+   "Incorrect: a correct visibility timeout is good practice but does not stop a failed batch from returning in full.",
+   "Correct: with partial batch responses, Lambda deletes the successful messages and makes only the listed failures visible again.",
+   "Incorrect: this moves the whole batch, including good messages, to the DLQ after one failure.",
+   "Incorrect: FIFO queues still return the whole batch when the function reports an error."
+  ],
+  "ref": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html"
+ },
+ {
+  "id": "m1-d1-13",
+  "domain": 1,
+  "skill": "1.2.2",
+  "type": "single",
+  "select": 1,
+  "stem": "A team maintains twelve Python Lambda functions that all bundle the same internal utility library and a large third-party dependency. Every library update requires rebuilding and redeploying all twelve deployment packages. The team wants to share this code across the functions and keep each package small. What should the team do?",
+  "options": [
+   "Store the library in Amazon S3 and download it to /tmp at the start of each invocation.",
+   "Encode the library in an environment variable that each function decodes at startup.",
+   "Package the library as a Lambda extension that runs alongside every function invocation.",
+   "Package the library and dependency as a Lambda layer and add the layer to each function."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Lambda layers are .zip archives of libraries, dependencies, or custom runtimes that are extracted into the /opt directory of the execution environment. Several functions can use the same layer version, so the shared code is published once and the function packages stay small. When the library changes, the team publishes a new layer version and updates the functions to use it.",
+  "why": [
+   "Incorrect: downloading code on each invocation adds latency and cost and is harder to manage.",
+   "Incorrect: environment variables are limited to 4 KB in total and are meant for configuration, not code.",
+   "Incorrect: extensions are companion processes for monitoring, security, or governance tools, not a way to share libraries.",
+   "Correct: layers hold shared libraries separately from function code, and functions reference a layer version."
+  ],
+  "ref": "https://docs.aws.amazon.com/lambda/latest/dg/chapter-layers.html"
+ },
+ {
+  "id": "m1-d1-14",
+  "domain": 1,
+  "skill": "1.2.3",
+  "type": "multi",
+  "select": 2,
+  "stem": "A Lambda function consumes records from an Amazon Kinesis data stream. A malformed record makes the function fail every time, and the shard stops making progress until the record expires from the stream. The developer wants the shard to keep moving and wants to keep the failing records for later analysis. Which TWO event source mapping settings should the developer configure? (Select TWO.)",
+  "options": [
+   "Change the starting position of the event source mapping from TRIM_HORIZON to LATEST.",
+   "Turn on BisectBatchOnFunctionError so failing batches are split to isolate the bad record.",
+   "Set MaximumRetryAttempts and configure an on-failure destination such as an SQS queue.",
+   "Configure a dead-letter queue in the function's asynchronous invocation settings.",
+   "Increase the data stream's retention period from 24 hours to the 7-day maximum."
+  ],
+  "answer": [
+   1,
+   2
+  ],
+  "explanation": "By default, Lambda retries a failing stream batch until the records expire, which blocks the shard. BisectBatchOnFunctionError splits a failed batch in two and retries each half, which isolates the bad record. MaximumRetryAttempts (or MaximumRecordAgeInSeconds) limits retries, and an on-failure destination receives details of the discarded batch so it can be analyzed later.",
+  "why": [
+   "Incorrect: the starting position only applies when the mapping starts reading and does not fix a poison record.",
+   "Correct: splitting the batch lets good records succeed and narrows the failure down to the bad record.",
+   "Correct: limiting retries lets processing move past the record, and the destination keeps details of what was discarded.",
+   "Incorrect: asynchronous invocation settings do not apply to stream records read through an event source mapping.",
+   "Incorrect: longer retention makes the shard stay blocked for even longer."
+  ],
+  "ref": "https://docs.aws.amazon.com/lambda/latest/dg/kinesis-on-failure-destination.html"
+ },
+ {
+  "id": "m1-d1-15",
+  "domain": 1,
+  "skill": "1.3.4",
+  "type": "single",
+  "select": 1,
+  "stem": "An Amazon DynamoDB table stores orders and uses order_status as its partition key. The attribute has only three values: PENDING, SHIPPED, and DELIVERED. The table is throttled during peak hours even though the consumed capacity is far below the table's provisioned capacity. What should the developer do to fix the root cause?",
+  "options": [
+   "Switch the table to on-demand capacity mode so that DynamoDB removes the throttling.",
+   "Double the provisioned write capacity units so that each status value receives more throughput.",
+   "Add a global secondary index that uses order_status as its partition key for the writes.",
+   "Redesign the table to use a high-cardinality attribute, such as order_id, as the partition key."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "DynamoDB spreads data and throughput across partitions based on the partition key value. With only three values, almost all traffic goes to a few partitions, which hit their per-partition limits while the rest of the table's capacity is unused. A high-cardinality key such as order_id distributes requests evenly, which is the main rule of partition key design.",
+  "why": [
+   "Incorrect: on-demand mode still applies per-partition throughput limits, so a few hot keys are still throttled.",
+   "Incorrect: extra table capacity does not raise the throughput available to a single hot partition key.",
+   "Incorrect: an index keyed on the same three values has the same hot-key problem.",
+   "Correct: many distinct key values spread traffic evenly across partitions and remove the hot keys."
+  ],
+  "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html"
+ },
+ {
+  "id": "m1-d1-16",
+  "domain": 1,
+  "skill": "1.3.4",
+  "type": "single",
+  "select": 1,
+  "stem": "A DynamoDB table in production has customer_id as the partition key and order_date as the sort key. A new feature must query one customer's orders sorted by order_total, and the results must be strongly consistent. The developer must avoid reading the whole table. Which solution meets these requirements?",
+  "options": [
+   "Add a global secondary index on customer_id and order_total and set ConsistentRead to true when querying.",
+   "Call UpdateTable to add a local secondary index on customer_id and order_total to the existing table.",
+   "Create a new table with a local secondary index on customer_id and order_total, then migrate the data.",
+   "Query the base table for the customer and use a ProjectionExpression on order_total to sort results."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A local secondary index keeps the table's partition key and adds an alternate sort key, so it can return a customer's orders sorted by order_total. Unlike a global secondary index, it supports strongly consistent reads. Local secondary indexes must be defined when the table is created, so the data must be moved to a new table that includes the index.",
+  "why": [
+   "Incorrect: global secondary indexes support only eventually consistent reads.",
+   "Incorrect: local secondary indexes cannot be added to a table that already exists.",
+   "Correct: local secondary indexes support strongly consistent reads, but they can only be created along with the table.",
+   "Incorrect: a projection expression selects attributes and does not change the sort order."
+  ],
+  "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/LSI.html"
+ },
+ {
+  "id": "m1-d1-17",
+  "domain": 1,
+  "skill": "1.3.4",
+  "type": "single",
+  "select": 1,
+  "stem": "An application reads items of 7 KB each from a DynamoDB table that uses provisioned capacity. The application performs 150 eventually consistent reads per second. How many read capacity units (RCUs) must the developer provision?",
+  "options": [
+   "75",
+   "263",
+   "150",
+   "300"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "One RCU is one strongly consistent read per second, or two eventually consistent reads per second, for an item up to 4 KB. Item size is rounded up to the next 4 KB, so a 7 KB item needs 2 units for a strongly consistent read and 1 RCU for an eventually consistent read. 150 reads per second x 1 RCU = 150 RCUs.",
+  "why": [
+   "Incorrect: this halves the result again and ignores that each read needs a full 8 KB of capacity.",
+   "Incorrect: this divides 7 KB by 4 KB without rounding up to the next 4 KB boundary.",
+   "Correct: 7 KB rounds up to 8 KB, which is 2 units for a strongly consistent read, and an eventually consistent read needs half of that, 1 RCU per read.",
+   "Incorrect: this is the capacity needed for 150 strongly consistent reads per second."
+  ],
+  "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html"
+ },
+ {
+  "id": "m1-d1-18",
+  "domain": 1,
+  "skill": "1.3.4",
+  "type": "single",
+  "select": 1,
+  "stem": "A help desk application stores tickets in a 50 GB DynamoDB table with ticket_id as the partition key. To show an agent their open tickets, the application runs a Scan with a FilterExpression on assignee_id and status. The operation is slow and uses a large amount of read capacity. What should the developer do to make this access pattern efficient?",
+  "options": [
+   "Add a ProjectionExpression to the Scan so that only the needed attributes are returned to the application.",
+   "Use a parallel Scan with more segments so that the table is read faster by several workers at once.",
+   "Set a smaller Limit value on the Scan so that each page of results consumes fewer read capacity units.",
+   "Create a global secondary index with assignee_id as the partition key and status as the sort key, then Query it."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A Scan reads every item in the table, and the FilterExpression is applied only after the items are read, so capacity is used for all of them. A global secondary index keyed on assignee_id and status lets the application use a Query with a key condition that reads only the matching items. Designing indexes around access patterns is how DynamoDB avoids costly scans.",
+  "why": [
+   "Incorrect: projections reduce the data returned, but the Scan still reads, and is charged for, every item.",
+   "Incorrect: a parallel Scan finishes sooner but still reads the whole table and uses as much or more capacity.",
+   "Incorrect: Limit only splits the Scan into more pages; reading the full table costs the same.",
+   "Correct: a Query on the index reads only the items for that assignee and status, instead of the entire table."
+  ],
+  "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html"
+ },
+ {
+  "id": "m1-d1-19",
+  "domain": 1,
+  "skill": "1.3.1",
+  "type": "single",
+  "select": 1,
+  "stem": "An application stores user session records in DynamoDB. Each record should be removed about 24 hours after the user's last activity; deletion does not have to happen at the exact second. The developer wants this to happen automatically without consuming write capacity for the deletes. What should the developer do?",
+  "options": [
+   "Store the expiry time as a Number in Unix epoch seconds and enable TTL on that attribute.",
+   "Store the expiry time as an ISO 8601 string attribute and enable TTL on that attribute.",
+   "Schedule a Lambda function every hour to Scan the table and delete the expired items.",
+   "Configure an Amazon S3 Lifecycle rule that expires the session records after one day."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "DynamoDB Time to Live compares a Number attribute holding a Unix epoch timestamp in seconds with the current time and deletes expired items in the background. TTL deletes do not consume write throughput. Deletion usually happens within a few days of expiry, so applications that need precision should also filter out expired items when reading.",
+  "why": [
+   "Correct: TTL deletes items whose epoch-seconds timestamp has passed, in the background, without using write capacity.",
+   "Incorrect: TTL only acts on attributes of the Number type that hold epoch seconds, so string dates are ignored.",
+   "Incorrect: scanning and deleting consumes read and write capacity and adds code to run and maintain.",
+   "Incorrect: S3 Lifecycle rules apply to objects in S3 buckets, not to items in DynamoDB tables."
+  ],
+  "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html"
+ },
+ {
+  "id": "m1-d1-20",
+  "domain": 1,
+  "skill": "1.3.3",
+  "type": "single",
+  "select": 1,
+  "stem": "A product catalog service reads items from DynamoDB with GetItem and Query calls. Traffic is read-heavy, and the service now needs read latency in microseconds instead of single-digit milliseconds. The team wants to make as few application code changes as possible. Which solution meets these requirements?",
+  "options": [
+   "Deploy an Amazon ElastiCache cluster and add lazy-loading cache logic to every read path.",
+   "Deploy a DynamoDB Accelerator (DAX) cluster and switch the application to the DAX client.",
+   "Place an Amazon CloudFront distribution directly in front of the DynamoDB table endpoint.",
+   "Increase the provisioned read capacity and switch every read to a strongly consistent read."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "DAX is a fully managed, in-memory cache for DynamoDB that can return reads in microseconds. Because the DAX client uses the same API calls as DynamoDB, the application mostly changes the client it creates and keeps its existing GetItem and Query calls. DAX is the caching option to pick when the data store is DynamoDB and the goal is low latency with little code change.",
+  "why": [
+   "Incorrect: ElastiCache can be fast, but the team would have to write and maintain cache logic for every read.",
+   "Correct: DAX is an in-memory cache that is API-compatible with DynamoDB, so code changes are minimal.",
+   "Incorrect: CloudFront caches HTTP content from origins; it cannot act as a cache for DynamoDB API calls.",
+   "Incorrect: more capacity prevents throttling but does not reduce latency to microseconds."
+  ],
+  "ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html"
+ },
+ {
+  "id": "m1-d2-01",
+  "domain": 2,
+  "skill": "2.1.1",
+  "type": "multi",
+  "select": 2,
+  "stem": "A mobile app lets users sign up with an email address or sign in with their Google account. After signing in, each user must upload photos directly to their own prefix in an Amazon S3 bucket by using temporary AWS credentials. No long-term credentials can be stored in the app. Which TWO steps should the developer take? (Select TWO.)",
+  "options": [
+   "Store one access key in AWS Secrets Manager and have the app retrieve it each time it starts.",
+   "Pass the user pool ID token in the Authorization header of S3 PutObject requests as AWS credentials.",
+   "Authenticate users with an Amazon Cognito user pool that has Google configured as a social identity provider.",
+   "Create an IAM user for each app user and store that user's access keys in the app's local storage.",
+   "Use an Amazon Cognito identity pool to exchange the user pool token for temporary credentials for an IAM role."
+  ],
+  "answer": [
+   2,
+   4
+  ],
+  "explanation": "Cognito user pools are user directories that authenticate users, including through social identity providers such as Google, and issue JSON Web Tokens. Cognito identity pools exchange those tokens for temporary AWS credentials for an IAM role. The role policy can use the identity ID policy variable so that each user can only write to their own S3 prefix.",
+  "why": [
+   "Incorrect: a shared long-term key exposes every user's data and still has to be accessed from the device.",
+   "Incorrect: S3 does not accept Cognito tokens; requests must be signed with AWS credentials.",
+   "Correct: the user pool handles sign-up and sign-in for both email users and Google users and issues tokens.",
+   "Incorrect: IAM users per app user do not scale and put long-term credentials on devices.",
+   "Correct: the identity pool trades the token for temporary AWS credentials, and the role policy can limit each user to their own prefix."
+  ],
+  "ref": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-identity.html"
+ },
+ {
+  "id": "m1-d2-02",
+  "domain": 2,
+  "skill": "2.1.7",
+  "type": "multi",
+  "select": 2,
+  "stem": "An application runs on Amazon EC2 instances in account A with an instance role. It must read objects from an S3 bucket in account B. The security team in account B wants to control this access through an IAM role in account B that they manage. Which TWO actions should be taken? (Select TWO.)",
+  "options": [
+   "In account B, add the new role to an IAM group whose policy includes the users from account A.",
+   "In account A, create an IAM user for the application and share its access keys with account B.",
+   "In account A, allow sts:AssumeRole on the role ARN in the instance role, and have the app call AssumeRole.",
+   "In account B, create a role with S3 read permissions and a trust policy that allows account A to assume it.",
+   "In account B, add a bucket ACL that grants read access to the private IP addresses of the instances."
+  ],
+  "answer": [
+   2,
+   3
+  ],
+  "explanation": "Cross-account access with roles needs both sides to agree. The role in account B must have a trust policy that allows the principal from account A, and a permissions policy for the bucket. The instance role in account A must be allowed to call sts:AssumeRole on that role ARN, and the application then uses the temporary credentials returned by STS.",
+  "why": [
+   "Incorrect: roles cannot be added to IAM groups, and groups cannot contain users from another account.",
+   "Incorrect: sharing long-term access keys across accounts is insecure and does not use the role the team wants.",
+   "Correct: the caller in account A also needs permission to call sts:AssumeRole, and the app then uses the temporary credentials that are returned.",
+   "Correct: the trust policy names who can assume the role, and the permissions policy defines what the role can do in account B.",
+   "Incorrect: S3 ACLs grant access to AWS accounts or groups, not to IP addresses."
+  ],
+  "ref": "https://docs.aws.amazon.com/IAM/latest/UserGuide/tutorial_cross-account-with-roles.html"
+ },
+ {
+  "id": "m1-d2-03",
+  "domain": 2,
+  "skill": "2.1.3",
+  "type": "single",
+  "select": 1,
+  "stem": "An application on an Amazon EC2 instance uses the AWS SDK with default settings. The instance profile role allows access to a DynamoDB table, but the application's calls fail with AccessDenied errors that name an old IAM user. The developer finds that AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are still set in the instance's environment from earlier testing. What is the cause?",
+  "options": [
+   "The instance profile credentials expired, so the SDK fell back to the keys in the environment variables.",
+   "IMDSv2 stops the SDK from reading role credentials unless the response hop limit is raised to 3.",
+   "The SDK's default credential provider chain checks environment variables before the instance profile.",
+   "Instance profile roles cannot call DynamoDB unless the VPC has a gateway endpoint for DynamoDB."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "AWS SDKs look for credentials in a fixed order and stop at the first source that provides them. Environment variables are checked before the EC2 instance profile, so the old user's keys are used for every request. Removing the environment variables lets the SDK use the role's temporary credentials, which is the recommended practice on EC2.",
+  "why": [
+   "Incorrect: the SDK refreshes instance profile credentials automatically, and the environment variables are checked first anyway.",
+   "Incorrect: the default hop limit works for applications that run directly on the instance.",
+   "Correct: the SDK uses the first credentials it finds, and environment variables come before instance metadata.",
+   "Incorrect: an endpoint changes the network path, not which IAM identity signs the request."
+  ],
+  "ref": "https://docs.aws.amazon.com/sdkref/latest/guide/standardized-credentials.html"
+ },
+ {
+  "id": "m1-d2-04",
+  "domain": 2,
+  "skill": "2.1.4",
+  "type": "single",
+  "select": 1,
+  "stem": "A Lambda function generates S3 presigned URLs for downloads by using the credentials of its execution role, and sets the expiration to 7 days. Users report that the links stop working after a few hours. What is the MOST likely cause?",
+  "options": [
+   "The URLs were signed with temporary role credentials, and they expire when those credentials expire.",
+   "Amazon S3 limits every presigned URL to a maximum lifetime of 12 hours, whatever value is requested.",
+   "The bucket's default encryption setting invalidates presigned URLs each time the KMS key is used.",
+   "A presigned URL becomes invalid after the first download, so users must request a new link each time."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "A presigned URL is only valid as long as the credentials that signed it. A Lambda execution role provides temporary session credentials that expire after a few hours, so URLs signed with them stop working early. For long-lived links, sign with credentials that last as long as the link must, or have clients request new URLs when they need them.",
+  "why": [
+   "Correct: a presigned URL stops working when the credentials used to sign it expire, even if a later expiration time was set.",
+   "Incorrect: URLs signed with SigV4 through the SDK or CLI can be valid for up to 7 days; 12 hours is the console limit.",
+   "Incorrect: encryption settings do not shorten the lifetime of presigned URLs.",
+   "Incorrect: presigned URLs can be used many times until they expire."
+  ],
+  "ref": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html"
+ },
+ {
+  "id": "m1-d2-05",
+  "domain": 2,
+  "skill": "2.1.4",
+  "type": "single",
+  "select": 1,
+  "stem": "A training company serves hundreds of video files from a premium section of its site through Amazon CloudFront with an S3 origin. Only paying subscribers should access the premium files, and the company does not want to change the URLs of the existing files. Users must not be able to bypass CloudFront and download the files from S3. Which solution meets these requirements?",
+  "options": [
+   "Generate an S3 presigned URL for each video and keep the bucket open to public read requests.",
+   "Use a CloudFront signed URL for every file and allow public read access to the S3 bucket.",
+   "Use CloudFront signed cookies and restrict the S3 bucket to CloudFront with origin access control.",
+   "Add an AWS WAF geographic match rule that allows only the countries where subscribers live."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "CloudFront signed cookies are the right choice when users need access to many restricted files and the existing URLs must stay the same. Signed URLs suit access to individual files. Origin access control lets only the CloudFront distribution read from the S3 bucket, so users cannot go around CloudFront.",
+  "why": [
+   "Incorrect: a public bucket lets anyone bypass both CloudFront and the presigned URLs.",
+   "Incorrect: signed URLs change every link, and a public bucket still allows direct access.",
+   "Correct: signed cookies give access to many files without changing their URLs, and OAC blocks direct access to S3.",
+   "Incorrect: location does not identify a paying subscriber, so this does not limit access."
+  ],
+  "ref": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-choosing-signed-urls-cookies.html"
+ },
+ {
+  "id": "m1-d2-06",
+  "domain": 2,
+  "skill": "2.1.6",
+  "type": "single",
+  "select": 1,
+  "stem": "An IAM role has the AdministratorAccess managed policy attached. The role also has a permissions boundary that allows only Amazon S3 and Amazon CloudWatch Logs actions. A developer who uses the role calls dynamodb:PutItem. What is the result?",
+  "options": [
+   "The call is allowed because AdministratorAccess grants every action and overrides the boundary.",
+   "The call is allowed because permissions boundaries only limit IAM actions such as creating users.",
+   "The call is denied because effective permissions are where the identity policy and the boundary overlap.",
+   "The call is denied because AdministratorAccess includes an explicit deny statement for DynamoDB."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A permissions boundary is a managed policy that sets the maximum permissions an identity-based policy can grant to a user or role. The effective permissions are only the actions allowed by both. Because the boundary does not allow DynamoDB actions, the request is implicitly denied even though AdministratorAccess allows it.",
+  "why": [
+   "Incorrect: a boundary sets the maximum permissions, and identity policies cannot grant more than it allows.",
+   "Incorrect: boundaries apply to all actions the entity performs, not only IAM actions.",
+   "Correct: an action must be allowed by both the identity-based policy and the permissions boundary.",
+   "Incorrect: AdministratorAccess has no deny statements; the denial comes from the boundary not allowing the action."
+  ],
+  "ref": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html"
+ },
+ {
+  "id": "m1-d2-07",
+  "domain": 2,
+  "skill": "2.1.6",
+  "type": "single",
+  "select": 1,
+  "stem": "A developer uses AWS CloudFormation to configure an S3 bucket notification that invokes a Lambda function in the same account when objects are created. Stack creation fails with the error \"Unable to validate the following destination configurations.\" What should the developer add to the template?",
+  "options": [
+   "An s3:PutBucketNotification statement in the IAM execution role policy that is attached to the function.",
+   "A lambda:InvokeFunction statement in the function's own execution role that names the S3 bucket.",
+   "A bucket policy statement that allows the lambda.amazonaws.com service principal to call s3:GetObject.",
+   "An AWS::Lambda::Permission resource that lets s3.amazonaws.com invoke the function for the bucket's ARN."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Services such as Amazon S3 invoke Lambda functions using permissions in the function's resource-based policy. In CloudFormation, an AWS::Lambda::Permission resource adds that permission for the s3.amazonaws.com principal, usually limited with SourceArn and SourceAccount. S3 checks the destination when the notification is saved, so the permission must exist first; a DependsOn attribute can enforce the order.",
+  "why": [
+   "Incorrect: the function does not create the notification, so its role does not need this permission.",
+   "Incorrect: the execution role controls what the function can call, not who can invoke the function.",
+   "Incorrect: this controls reading the bucket, not S3's permission to invoke Lambda.",
+   "Correct: S3 needs permission in the function's resource-based policy before it can invoke the function, and it checks this when the notification is created."
+  ],
+  "ref": "https://docs.aws.amazon.com/lambda/latest/dg/access-control-resource-based.html"
+ },
+ {
+  "id": "m1-d2-08",
+  "domain": 2,
+  "skill": "2.1.2",
+  "type": "single",
+  "select": 1,
+  "stem": "Developers use the AWS CLI with IAM user access keys. A new policy denies ec2:TerminateInstances unless the condition aws:MultiFactorAuthPresent is true. Each developer has a virtual MFA device assigned. What must a developer do to terminate an instance from the CLI?",
+  "options": [
+   "Call sts get-session-token with the MFA serial number and code, then use the returned credentials.",
+   "Add the current MFA code to the shared credentials file as an aws_mfa_token value for the profile.",
+   "Call sts assume-role-with-web-identity and pass the ARN of the MFA device as the web identity token.",
+   "Append an --mfa-code option with the current code to the aws ec2 terminate-instances command."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Requests signed with long-term access keys never include MFA information, so the condition fails. The developer calls sts get-session-token with --serial-number and --token-code and then uses the temporary credentials, which include MFA context. Calls made with those credentials satisfy aws:MultiFactorAuthPresent.",
+  "why": [
+   "Correct: GetSessionToken with MFA returns temporary credentials that include MFA context, which satisfies the condition.",
+   "Incorrect: the credentials file has no setting like this, and long-term keys alone never carry MFA context.",
+   "Incorrect: web identity federation uses tokens from an identity provider, not MFA device ARNs.",
+   "Incorrect: EC2 API commands do not take MFA codes as options."
+  ],
+  "ref": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa_configure-api-require.html"
+ },
+ {
+  "id": "m1-d2-09",
+  "domain": 2,
+  "skill": "2.2.4",
+  "type": "multi",
+  "select": 2,
+  "stem": "An application must encrypt 50 MB files with an AWS KMS key before storing them. The developer's first attempt calls the KMS Encrypt API directly and fails because the payload is too large. The developer decides to use envelope encryption. Which TWO steps should the developer take? (Select TWO.)",
+  "options": [
+   "Request a service quota increase for the maximum plaintext size accepted by the Encrypt API.",
+   "Encrypt the file locally with the plaintext key and keep only the encrypted data key with it.",
+   "Call GenerateDataKey to get a plaintext data key and a copy of it encrypted under the KMS key.",
+   "Split each file into 4 KB chunks and call the KMS Encrypt API once for each of the chunks.",
+   "Store the plaintext data key next to the encrypted file in S3 so that it can be decrypted later."
+  ],
+  "answer": [
+   1,
+   2
+  ],
+  "explanation": "The KMS Encrypt operation accepts at most 4 KB of plaintext, so it is meant for small secrets and data keys. In envelope encryption, GenerateDataKey returns a plaintext data key and an encrypted copy; the application encrypts the data locally, keeps only the encrypted key with the ciphertext, and removes the plaintext key from memory. To decrypt, it calls KMS Decrypt on the encrypted data key and uses the result locally.",
+  "why": [
+   "Incorrect: the 4 KB plaintext limit for Encrypt is a fixed limit, not an adjustable quota.",
+   "Correct: keeping only the encrypted data key means decryption later requires calling KMS Decrypt with the right permissions.",
+   "Correct: GenerateDataKey returns both forms of a data key that the application can use for bulk encryption.",
+   "Incorrect: this is not envelope encryption, and thousands of KMS calls per file add latency, cost, and throttling.",
+   "Incorrect: storing the plaintext key with the data defeats the encryption."
+  ],
+  "ref": "https://docs.aws.amazon.com/kms/latest/APIReference/API_GenerateDataKey.html"
+ },
+ {
+  "id": "m1-d2-10",
+  "domain": 2,
+  "skill": "2.2.3",
+  "type": "single",
+  "select": 1,
+  "stem": "A company must encrypt objects at rest in Amazon S3. The security team must be able to audit each use of the encryption key in AWS CloudTrail and control who can use the key through a key policy, separately from S3 bucket permissions. The application should need minimal changes. Which option meets these requirements?",
+  "options": [
+   "Server-side encryption with Amazon S3 managed keys (SSE-S3) set as the bucket default.",
+   "Server-side encryption with customer-provided keys (SSE-C) supplied with each request.",
+   "Client-side encryption with a data key generated and stored on the application servers.",
+   "Server-side encryption with AWS KMS keys (SSE-KMS) that uses a customer managed key."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "With SSE-KMS and a customer managed key, S3 calls AWS KMS to encrypt and decrypt each object's data key, and those calls are recorded in CloudTrail. The key policy adds a second layer of control: users need permission on the key as well as on the bucket. Setting SSE-KMS as the bucket default encryption requires almost no application changes.",
+  "why": [
+   "Incorrect: S3 manages the keys for SSE-S3, so there is no separate key policy or per-key usage audit.",
+   "Incorrect: the application must manage and send keys with every request, and AWS does not store them.",
+   "Incorrect: this needs significant application changes, and locally stored keys are not audited in CloudTrail.",
+   "Correct: KMS logs key usage in CloudTrail, and the key policy controls who can use the key, separately from S3 permissions."
+  ],
+  "ref": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html"
+ },
+ {
+  "id": "m1-d2-11",
+  "domain": 2,
+  "skill": "2.2.7",
+  "type": "single",
+  "select": 1,
+  "stem": "An application connects to an Amazon RDS for MySQL database. The security team requires the database password to rotate automatically every 30 days without the team writing custom rotation code, and the application must always retrieve the current password at runtime. Which solution meets these requirements?",
+  "options": [
+   "Store the credentials in AWS Secrets Manager and turn on automatic rotation for the database secret.",
+   "Store the credentials as a Parameter Store SecureString parameter and turn on its rotation schedule.",
+   "Store the password in an encrypted Lambda environment variable and redeploy the function monthly.",
+   "Turn on automatic key rotation for the KMS key that encrypts the database password at rest."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "AWS Secrets Manager has built-in rotation for Amazon RDS credentials, so it can change the password on the database and in the secret on a schedule. Applications call GetSecretValue at runtime, often with caching, to always get the current value. Parameter Store SecureString can store encrypted values but does not rotate them on its own.",
+  "why": [
+   "Correct: Secrets Manager rotates RDS credentials on a schedule and updates the database for you.",
+   "Incorrect: Parameter Store SecureString parameters have no built-in rotation feature.",
+   "Incorrect: manual redeployment is not automatic rotation and does not change the database password.",
+   "Incorrect: KMS key rotation changes key material, not the database password."
+  ],
+  "ref": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotating-secrets.html"
+ },
+ {
+  "id": "m1-d2-12",
+  "domain": 2,
+  "skill": "2.2.2",
+  "type": "single",
+  "select": 1,
+  "stem": "A company hosts a static website in an S3 bucket in the eu-west-1 Region and serves it through Amazon CloudFront with the custom domain www.example.com. A developer requested a public certificate from AWS Certificate Manager (ACM) in eu-west-1, but the certificate does not appear when the developer edits the distribution. What should the developer do?",
+  "options": [
+   "Change the certificate's validation method from DNS validation to email validation.",
+   "Request a public certificate for the domain in ACM in the US East (N. Virginia) Region.",
+   "Issue a private certificate for the domain from AWS Private CA in the eu-west-1 Region.",
+   "Attach the certificate to an Application Load Balancer that is set as the origin instead."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "CloudFront is a global service and uses ACM certificates only from the US East (N. Virginia) Region. The developer must request the certificate (or import one) in us-east-1 and then associate it with the distribution along with the alternate domain name. ACM renews public certificates that it issues automatically.",
+  "why": [
+   "Incorrect: the validation method does not change which Region CloudFront reads certificates from.",
+   "Correct: CloudFront can only use ACM certificates that are in us-east-1.",
+   "Incorrect: browsers do not trust private certificates for a public website, and the Region is still wrong.",
+   "Incorrect: an origin certificate does not secure the connection between viewers and CloudFront for the custom domain."
+  ],
+  "ref": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-requirements.html"
+ },
+ {
+  "id": "m1-d2-13",
+  "domain": 2,
+  "skill": "2.2.3",
+  "type": "single",
+  "select": 1,
+  "stem": "A healthcare company stores patient documents in Amazon S3. A new rule requires that documents are encrypted before they leave the company's application servers, so that AWS never receives or stores the plaintext. The company still wants to manage the wrapping keys in AWS KMS. Which approach meets this requirement?",
+  "options": [
+   "Use SSE-KMS with an S3 Bucket Key to lower the number of requests made to AWS KMS.",
+   "Use SSE-S3 and add a bucket policy that denies requests where aws:SecureTransport is false.",
+   "Use client-side encryption, such as the AWS Encryption SDK, with a KMS key as the wrapping key.",
+   "Use SSE-C and provide a key from AWS KMS with each upload request that is sent to S3."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Client-side encryption means the application encrypts the data before sending it, so AWS stores only ciphertext. The AWS Encryption SDK or the Amazon S3 Encryption Client can use a KMS key to protect the data keys, so the company keeps central key management and auditing. All server-side options, including SSE-C, encrypt the data after S3 has received it.",
+  "why": [
+   "Incorrect: with server-side encryption, S3 receives the plaintext and encrypts it after it arrives.",
+   "Incorrect: TLS protects data in transit, but S3 still receives and encrypts the plaintext.",
+   "Correct: data is encrypted inside the application before upload, so only ciphertext is sent to S3.",
+   "Incorrect: SSE-C is server-side, so S3 receives the plaintext and the key and performs the encryption."
+  ],
+  "ref": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingClientSideEncryption.html"
+ },
+ {
+  "id": "m1-d2-14",
+  "domain": 2,
+  "skill": "2.2.4",
+  "type": "single",
+  "select": 1,
+  "stem": "A Lambda function reads objects from an S3 bucket whose objects are encrypted with SSE-KMS using a customer managed key. The function's execution role allows s3:GetObject on the bucket, but every GetObject call fails with an AccessDenied error. What should the developer do?",
+  "options": [
+   "Allow kms:Decrypt on the customer managed key for the role in the execution role policy.",
+   "Allow kms:GenerateDataKey on the customer managed key for the role in the execution role policy.",
+   "Allow s3:GetObjectVersion on the bucket objects for the role in the execution role policy.",
+   "Turn on an S3 Bucket Key for the bucket so that S3 decrypts objects without calling KMS."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "When S3 returns an SSE-KMS object, it calls KMS to decrypt the object's data key on behalf of the caller. The caller therefore needs kms:Decrypt on that key, and the key policy must allow it, either directly or by allowing IAM policies to grant access. Without it, S3 returns AccessDenied even though s3:GetObject is allowed. (This assumes the key policy lets IAM policies grant access, which the default key policy does. Otherwise the key policy itself must allow the role.)",
+  "why": [
+   "Correct: reading an SSE-KMS object requires permission to decrypt with the KMS key as well as s3:GetObject.",
+   "Incorrect: GenerateDataKey is needed to upload SSE-KMS objects, not to read them.",
+   "Incorrect: this is only needed to read specific object versions and has nothing to do with the KMS key.",
+   "Incorrect: a Bucket Key reduces KMS calls but does not remove the need for kms:Decrypt."
+  ],
+  "ref": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html"
+ },
+ {
+  "id": "m1-d2-15",
+  "domain": 2,
+  "skill": "2.3.3",
+  "type": "multi",
+  "select": 3,
+  "stem": "A bank is building a customer chatbot on Amazon Bedrock. The chatbot must refuse to give specific investment recommendations, must hide customer phone numbers and account numbers in its responses, and must detect user attempts to override its system instructions. Which THREE Amazon Bedrock Guardrails configurations should the developer use? (Select THREE.)",
+  "options": [
+   "Turn on the prompt attack category of the content filters for user inputs.",
+   "Use sensitive information filters to mask phone numbers and an account-number regex.",
+   "Turn on model invocation logging that delivers all requests to Amazon S3.",
+   "Add a word filter that blocks a list of profanity terms in the model responses.",
+   "Define a denied topic that describes investment recommendations, with sample phrases.",
+   "Configure a contextual grounding check that uses a high relevance threshold."
+  ],
+  "answer": [
+   0,
+   1,
+   4
+  ],
+  "explanation": "Amazon Bedrock Guardrails provides several policies that can be combined in one guardrail. Denied topics stop the model from engaging with defined subjects such as investment advice. Sensitive information filters detect PII, such as phone numbers, or custom regex matches and either block or mask them. The prompt attack category of the content filters detects jailbreaks and prompt injections in user input.",
+  "why": [
+   "Correct: the prompt attack filter detects jailbreaks and prompt injection attempts in user input.",
+   "Correct: sensitive information filters can block or mask PII types, and custom regex patterns cover formats such as account numbers.",
+   "Incorrect: logging records interactions but does not filter or mask anything.",
+   "Incorrect: profanity filtering does not address investment advice, PII, or prompt attacks.",
+   "Correct: denied topics block subjects the application must not discuss, described in natural language.",
+   "Incorrect: grounding checks detect responses that are not supported by source content, which is not one of the requirements."
+  ],
+  "ref": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-components.html"
+ },
+ {
+  "id": "m1-d2-16",
+  "domain": 2,
+  "skill": "2.3.2",
+  "type": "single",
+  "select": 1,
+  "stem": "An application runs on Amazon EC2 instances in private subnets that have no internet gateway or NAT gateway. It must call the Amazon Bedrock InvokeModel API. Compliance rules require that this traffic does not travel over the public internet. What should the developer do?",
+  "options": [
+   "Create an interface VPC endpoint for the Bedrock runtime service and turn on private DNS.",
+   "Create a gateway VPC endpoint for Amazon Bedrock and add it to the private route tables.",
+   "Add a NAT gateway and restrict the instance security group to Amazon Bedrock IP ranges.",
+   "Create a VPC peering connection between the application VPC and the Bedrock service VPC."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Amazon Bedrock supports interface VPC endpoints powered by AWS PrivateLink. Inference calls use the bedrock-runtime endpoint, so the developer creates an interface endpoint for that service in the private subnets. With private DNS turned on, the SDK's default endpoint resolves to private IP addresses, and no internet gateway, NAT device, or public IP address is needed.",
+  "why": [
+   "Correct: an interface endpoint (AWS PrivateLink) lets the instances reach Bedrock privately over the AWS network.",
+   "Incorrect: gateway endpoints are only available for Amazon S3 and DynamoDB.",
+   "Incorrect: a NAT gateway sends traffic to the public service endpoint through an internet gateway, which the rules do not allow.",
+   "Incorrect: customers cannot peer with an AWS service's VPC; PrivateLink is how services are reached privately."
+  ],
+  "ref": "https://docs.aws.amazon.com/bedrock/latest/userguide/vpc-interface-endpoints.html"
+ },
+ {
+  "id": "m1-d2-17",
+  "domain": 2,
+  "skill": "2.3.5",
+  "type": "single",
+  "select": 1,
+  "stem": "A team turned on Amazon Bedrock model invocation logging to a CloudWatch Logs log group to debug its application. The prompts include customer email addresses and national ID numbers, which now appear in the logs. The team must keep logging but hide this data from most readers, and only the security team should be able to see the original values. What should the developer do?",
+  "options": [
+   "Encrypt the log group with a customer managed KMS key and grant kms:Decrypt to all of the developers.",
+   "Set the log group's retention period to one day so the sensitive data is removed more quickly.",
+   "Add a CloudWatch Logs data protection policy to the log group and grant logs:Unmask only to the security team.",
+   "Create a metric filter on the log group that matches the sensitive values and deletes those events."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "CloudWatch Logs data protection policies use managed data identifiers, such as email addresses and national ID numbers, to detect sensitive data and mask it when it is ingested. Users see masked values unless they have the logs:Unmask permission. This keeps model invocation logs useful for debugging while limiting who can see PII.",
+  "why": [
+   "Incorrect: anyone who can read the logs still sees the plaintext values after decryption.",
+   "Incorrect: the data stays visible to every reader during the retention period.",
+   "Correct: data protection policies mask matching data as it is ingested, and only principals with logs:Unmask can see it unmasked.",
+   "Incorrect: metric filters create metrics from log events; they cannot change or delete events."
+  ],
+  "ref": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/mask-sensitive-log-data.html"
+ }
+]
