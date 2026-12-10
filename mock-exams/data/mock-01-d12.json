@@ -110,7 +110,7 @@
    "Add the s3:ListBucket permission for every prefix in the bucket to the script's IAM policy.",
    "Wait a few minutes for S3 listings to become consistent and then call ListObjectsV2 again.",
    "Raise the SDK client's socket timeout so that the full listing can be returned in one response.",
-   "Use the SDK paginator, or pass the ContinuationToken from each response, until IsTruncated is false."
+   "Use the SDK paginator, or pass each response's ContinuationToken, until IsTruncated is false."
   ],
   "answer": [
    3
@@ -441,7 +441,7 @@
    "Add a ProjectionExpression to the Scan so that only the needed attributes are returned to the application.",
    "Use a parallel Scan with more segments so that the table is read faster by several workers at once.",
    "Set a smaller Limit value on the Scan so that each page of results consumes fewer read capacity units.",
-   "Create a global secondary index with assignee_id as the partition key and status as the sort key, then Query it."
+   "Create a global secondary index keyed on assignee_id with status as the sort key, then Query it."
   ],
   "answer": [
    3
@@ -621,7 +621,7 @@
   "options": [
    "Generate an S3 presigned URL for each video and keep the bucket open to public read requests.",
    "Use a CloudFront signed URL for every file and allow public read access to the S3 bucket.",
-   "Use CloudFront signed cookies and restrict the S3 bucket to CloudFront with origin access control.",
+   "Use CloudFront signed cookies and lock the bucket to CloudFront with origin access control.",
    "Add an AWS WAF geographic match rule that allows only the countries where subscribers live."
   ],
   "answer": [
@@ -645,7 +645,7 @@
   "stem": "An IAM role has the AdministratorAccess managed policy attached. The role also has a permissions boundary that allows only Amazon S3 and Amazon CloudWatch Logs actions. A developer who uses the role calls dynamodb:PutItem. What is the result?",
   "options": [
    "The call is allowed because AdministratorAccess grants every action and overrides the boundary.",
-   "The call is allowed because permissions boundaries only limit IAM actions such as creating users.",
+   "The call is allowed because permissions boundaries only limit IAM actions such as creating users and roles.",
    "The call is denied because effective permissions are where the identity policy and the boundary overlap.",
    "The call is denied because AdministratorAccess includes an explicit deny statement for DynamoDB."
   ],
@@ -824,7 +824,7 @@
   "options": [
    "Use SSE-KMS with an S3 Bucket Key to lower the number of requests made to AWS KMS.",
    "Use SSE-S3 and add a bucket policy that denies requests where aws:SecureTransport is false.",
-   "Use client-side encryption, such as the AWS Encryption SDK, with a KMS key as the wrapping key.",
+   "Use client-side encryption with the AWS Encryption SDK and a KMS key as the wrapping key.",
    "Use SSE-C and provide a key from AWS KMS with each upload request that is sent to S3."
   ],
   "answer": [
@@ -930,7 +930,7 @@
   "options": [
    "Encrypt the log group with a customer managed KMS key and grant kms:Decrypt to all of the developers.",
    "Set the log group's retention period to one day so the sensitive data is removed more quickly.",
-   "Add a CloudWatch Logs data protection policy to the log group and grant logs:Unmask only to the security team.",
+   "Add a CloudWatch Logs data protection policy and grant logs:Unmask only to the security team.",
    "Create a metric filter on the log group that matches the sensitive values and deletes those events."
   ],
   "answer": [

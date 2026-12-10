@@ -1,0 +1,720 @@
+[
+ {
+  "id": "m1-d3-01",
+  "domain": 3,
+  "skill": "3.1.2",
+  "type": "single",
+  "select": 1,
+  "stem": "A team builds container images in AWS CodeBuild and pushes them to a private Amazon ECR repository with semantic version tags such as v2.3.1. Last week an Amazon ECS service picked up untested code because a developer pushed a local build that reused an existing release tag and silently replaced the image behind it. The team wants a release tag to always refer to the same image. Which action meets this requirement with the LEAST effort?",
+  "options": [
+   "Add an ECR lifecycle policy that expires any image whose tag matches the release prefix after one day.",
+   "Turn on tag immutability for the repository so that any push that reuses an existing tag is rejected.",
+   "Turn on scan on push for the repository so that images pushed with a reused tag are flagged as findings.",
+   "Configure ECR cross-Region replication so that an unchanged copy of every tag is kept in a second Region."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "With tag immutability turned on, Amazon ECR returns an ImageTagAlreadyExistsException when someone pushes an image with a tag that already exists in the repository. A tag such as v2.3.1 can therefore never be moved to different image content. It is a single repository setting (put-image-tag-mutability with IMMUTABLE), so it needs the least effort.",
+  "why": [
+   "Incorrect: lifecycle policies only expire images. They do not stop a push from moving a tag, and expiring release images would break deployments.",
+   "Correct: immutable tags make ECR reject any push that reuses an existing tag, so a release tag keeps pointing to the same image.",
+   "Incorrect: image scanning looks for software vulnerabilities. It does not detect or block tag overwrites.",
+   "Incorrect: replication copies each push to the other Region, including the push that overwrote the tag, so the overwrite is not prevented."
+  ],
+  "ref": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-tag-mutability.html"
+ },
+ {
+  "id": "m1-d3-02",
+  "domain": 3,
+  "skill": "3.1.2",
+  "type": "single",
+  "select": 1,
+  "stem": "A company's private Amazon ECR repository holds thousands of images. Most are untagged images left behind by CI builds, and storage costs keep rising. The team wants untagged images removed automatically 7 days after they are pushed, and wants only the 20 most recent images tagged with the prefix \"prod\" to be kept. Which solution requires the LEAST operational overhead?",
+  "options": [
+   "Schedule an Amazon EventBridge rule that invokes a Lambda function to call BatchDeleteImage on matching images.",
+   "Turn on tag immutability and change the CI build to delete the previous image right after each new push.",
+   "Add an S3 Lifecycle configuration to the Amazon S3 bucket that stores the layers of the ECR repository.",
+   "Create an ECR lifecycle policy with an age rule for untagged images and a count rule for \"prod\" images."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "ECR lifecycle policies are managed rules that expire images automatically. A rule with tagStatus untagged, countType sinceImagePushed, and countNumber 7 (days) removes old untagged images. A second rule with tagStatus tagged, tagPrefixList [\"prod\"], countType imageCountMoreThan, and countNumber 20 keeps only the 20 newest prod images. You write no code and run nothing on a schedule.",
+  "why": [
+   "Incorrect: this works, but you have to write, schedule, and maintain custom code, so it has more overhead than a built-in lifecycle policy.",
+   "Incorrect: tag immutability does not delete anything, and adding delete logic to the CI build is custom code that is easy to get wrong.",
+   "Incorrect: ECR does not give customers access to a bucket that stores repository layers, so you cannot attach S3 Lifecycle rules.",
+   "Correct: an ECR lifecycle policy expresses both the age rule for untagged images and the count rule for prod images, and ECR applies them automatically."
+  ],
+  "ref": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/lifecycle_policy_examples.html"
+ },
+ {
+  "id": "m1-d3-03",
+  "domain": 3,
+  "skill": "3.1.4",
+  "type": "single",
+  "select": 1,
+  "stem": "A developer maintains an order-processing service that runs on AWS Lambda. The developer wants to roll out a new feature flag and some tuning values to production gradually over 30 minutes. The configuration must be checked against a JSON schema before it is deployed, and the change must be reverted automatically if a CloudWatch alarm on the service's error rate goes into ALARM during the rollout. Which approach should the developer use?",
+  "options": [
+   "Store the values in AWS AppConfig with a validator, gradual deployment, and the alarm as a rollback monitor.",
+   "Store the values in Systems Manager Parameter Store as SecureString parameters with an expiration parameter policy.",
+   "Store the values in AWS Secrets Manager and turn on automatic rotation with a rotation function every 30 minutes.",
+   "Store the values in Lambda environment variables and publish a new function version each time the values change."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "AWS AppConfig is built for deploying application configuration and feature flags safely. Validators (JSON Schema or a Lambda function) check the configuration before it is deployed. A deployment strategy rolls the change out gradually over a set period. CloudWatch alarms set as monitors trigger an automatic rollback when they go into ALARM.",
+  "why": [
+   "Correct: AppConfig gives you schema validation, gradual deployment strategies, and automatic rollback driven by a CloudWatch alarm.",
+   "Incorrect: Parameter Store stores values but has no gradual rollout or alarm-based rollback. Parameter policies only handle expiration and notifications.",
+   "Incorrect: Secrets Manager is meant for credentials. Rotation creates new secret values and does not roll out configuration gradually or roll back on alarms.",
+   "Incorrect: changing environment variables updates the function's configuration directly, with no schema validation and no alarm-driven rollback of the values."
+  ],
+  "ref": "https://docs.aws.amazon.com/appconfig/latest/userguide/what-is-appconfig.html"
+ },
+ {
+  "id": "m1-d3-04",
+  "domain": 3,
+  "skill": "3.1.5",
+  "type": "single",
+  "select": 1,
+  "stem": "A REST API in Amazon API Gateway has dev and prod stages. The Lambda integration uses the function ARN arn:aws:lambda:us-east-1:111122223333:function:orders:${stageVariables.alias}, and each stage sets the alias stage variable to the matching Lambda alias. The dev stage works. Requests to the prod stage return HTTP 500 errors, and the execution logs show \"Invalid permissions on Lambda function.\" What should the developer do to fix the issue?",
+  "options": [
+   "Add the lambda:InvokeFunction permission to the IAM role that the client application uses when it calls the API.",
+   "Redeploy the API to the prod stage so that API Gateway reloads the stage variable value used by the integration.",
+   "Add a resource-based policy statement to the orders:prod alias that allows apigateway.amazonaws.com to invoke it.",
+   "Add a Lambda authorizer to the prod stage so that the caller's credentials are forwarded to the Lambda function."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "When a stage variable supplies the Lambda function name or alias, API Gateway cannot add the invoke permission for you, so you must configure it on the function yourself. Each alias that a stage can resolve to needs a resource-based policy statement, for example from aws lambda add-permission, that lets the apigateway.amazonaws.com principal invoke it. The dev alias already had that permission, and the prod alias did not.",
+  "why": [
+   "Incorrect: API Gateway invokes the function as the service principal, so permissions on the client's IAM role do not affect this integration call.",
+   "Incorrect: stage variables are stage settings that apply without a redeployment, and a redeployment would not grant the missing invoke permission.",
+   "Correct: the prod alias needs its own resource-based permission that lets API Gateway call lambda:InvokeFunction.",
+   "Incorrect: authorizers control who can call the API. They do not give API Gateway permission to invoke the backend alias."
+  ],
+  "ref": "https://docs.aws.amazon.com/apigateway/latest/developerguide/stage-variables.html"
+ },
+ {
+  "id": "m1-d3-05",
+  "domain": 3,
+  "skill": "3.2.3",
+  "type": "multi",
+  "select": 2,
+  "stem": "A developer is building a Lambda function, defined in an AWS SAM template, that runs when objects are uploaded to an Amazon S3 bucket. Before deploying anything to the AWS account, the developer wants to run the function on a workstation with a realistic S3 put event payload to test the parsing logic. Which TWO commands should the developer use? (Select TWO.)",
+  "options": [
+   "sam local generate-event s3 put > event.json",
+   "sam deploy --guided --parameter-overrides Stage=test",
+   "sam sync --watch --stack-name image-processor-dev",
+   "sam local invoke ImageProcessor --event event.json",
+   "sam logs --name ImageProcessor --stack-name dev --tail"
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explanation": "sam local generate-event creates a sample JSON payload for a supported event source, here an S3 put notification, which you can save and edit. sam local invoke then runs the function once in a local container that emulates the Lambda runtime, and the --event (-e) option passes that payload. Nothing is deployed to the AWS account.",
+  "why": [
+   "Correct: this generates a realistic S3 put event payload that you can save as a test event file.",
+   "Incorrect: sam deploy creates or updates a CloudFormation stack in the account, which the developer wants to avoid.",
+   "Incorrect: sam sync deploys and syncs changes to the cloud. It does not run the function locally.",
+   "Correct: this invokes the function locally with the generated payload as the event.",
+   "Incorrect: sam logs fetches CloudWatch Logs from a deployed function, so it needs a deployment first."
+  ],
+  "ref": "https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/using-sam-cli-local-invoke.html"
+ },
+ {
+  "id": "m1-d3-06",
+  "domain": 3,
+  "skill": "3.2.2",
+  "type": "single",
+  "select": 1,
+  "stem": "A frontend team needs to start integration testing against a new REST endpoint, GET /inventory/{sku}. The backend service that will implement it is still weeks from completion. The team wants the endpoint to exist in Amazon API Gateway now and to return a fixed sample JSON body with HTTP status 200, without deploying or paying for any backend. What should the developer do?",
+  "options": [
+   "Create a Lambda function that returns the sample body and connect it to the method with a Lambda proxy integration.",
+   "Configure an HTTP proxy integration that forwards each request to a static JSON file hosted on an S3 website.",
+   "Enable API caching on the stage and preload the cache with the sample response for GET /inventory/{sku}.",
+   "Set the method's integration type to MOCK and return the sample body from the integration response template."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A mock integration makes API Gateway return a response without sending the request to any backend. The integration request template selects the status code, for example {\"statusCode\": 200}, and the integration response mapping template supplies the sample body. This lets frontend teams build against the API contract before the backend exists, and no backend compute is needed.",
+  "why": [
+   "Incorrect: this works, but it adds a backend Lambda function to deploy and maintain, which the team wants to avoid.",
+   "Incorrect: this still depends on a backend (an S3 website) that has to be created and hosted.",
+   "Incorrect: you cannot preload the API Gateway cache, and caching only stores responses that came from a working integration.",
+   "Correct: a MOCK integration returns a fixed response built from mapping templates, with no backend involved."
+  ],
+  "ref": "https://docs.aws.amazon.com/apigateway/latest/developerguide/how-to-mock-integration.html"
+ },
+ {
+  "id": "m1-d3-07",
+  "domain": 3,
+  "skill": "3.2.4",
+  "type": "single",
+  "select": 1,
+  "stem": "The prod stage of an API Gateway REST API integrates with the unqualified ARN of a Lambda function. A developer saved an untested code change in the Lambda console, and production traffic started running the new code right away. The team wants production to run only code that has been explicitly promoted, while developers keep iterating on the function freely. What should the team do?",
+  "options": [
+   "Set reserved concurrency on the function so that only one code change at a time can run in the production stage.",
+   "Publish a version per release, point a prod alias at it, and integrate the prod stage with the alias.",
+   "Create a separate $LATEST qualifier for production and allow only administrators to call UpdateFunctionCode.",
+   "Turn on code signing for the function so that any unsigned code change is rejected before production uses it."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "An unqualified ARN resolves to $LATEST, which changes every time the code is saved. A published Lambda version is an immutable snapshot of code and configuration, and an alias is a named pointer to a version that you move only when you promote a release. If the prod stage invokes the prod alias, developers can keep changing $LATEST without affecting production.",
+  "why": [
+   "Incorrect: reserved concurrency limits how many instances can run at once. It has no effect on which code version runs.",
+   "Correct: immutable versions combined with a prod alias give production a stable target that changes only when someone promotes a release.",
+   "Incorrect: a function has only one $LATEST, so you cannot create a separate one for production.",
+   "Incorrect: code signing checks where code came from. It does not keep a signed but untested change away from production, and it does not create separate environments."
+  ],
+  "ref": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-aliases.html"
+ },
+ {
+  "id": "m1-d3-08",
+  "domain": 3,
+  "skill": "3.2.3",
+  "type": "single",
+  "select": 1,
+  "stem": "Several developers on a team test the same Lambda function from the Lambda console. Each developer recreates the same complex JSON test payloads by hand, because saved test events are currently visible only to the person who created them. The team wants every developer in the account to be able to use and edit a common set of test events. What should the team do?",
+  "options": [
+   "Save the payloads as shareable test events, which Lambda stores in an Amazon EventBridge schema registry.",
+   "Store the payloads as environment variables on the function so that each developer can load them in the console.",
+   "Keep the payloads as private test events and grant the other developers the lambda:InvokeFunction permission.",
+   "Package the payloads in a Lambda layer attached to the function so that the console lists them for each user."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Private test events are visible only to the user who created them. Shareable test events can be seen and edited by other users in the same account. Lambda stores them as schemas in an EventBridge schema registry named lambda-testevent-schemas, and users need permissions for the schema registry operations to work with them. You can also use them from AWS SAM with sam remote test-event.",
+  "why": [
+   "Correct: shareable test events are visible to other users in the same account and are stored in an EventBridge schema registry.",
+   "Incorrect: environment variables are runtime configuration, and the console does not offer them as test events.",
+   "Incorrect: invoke permission does not let other users see someone else's private test events.",
+   "Incorrect: layers hold code and dependencies for the runtime. The console does not read test events from them."
+  ],
+  "ref": "https://docs.aws.amazon.com/lambda/latest/dg/testing-functions.html"
+ },
+ {
+  "id": "m1-d3-09",
+  "domain": 3,
+  "skill": "3.3.4",
+  "type": "single",
+  "select": 1,
+  "stem": "A team uses AWS CodeDeploy to deploy new versions of a Lambda function behind an alias. For each release, they want 10 percent of invocations to go to the new version first. If no CloudWatch alarm fires within 5 minutes, all remaining traffic should shift to the new version in one step. Which deployment configuration should the team use?",
+  "options": [
+   "CodeDeployDefault.LambdaLinear10PercentEvery1Minute",
+   "CodeDeployDefault.LambdaAllAtOnce",
+   "CodeDeployDefault.LambdaCanary10Percent5Minutes",
+   "CodeDeployDefault.LambdaLinear10PercentEvery2Minutes"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "A canary configuration shifts traffic in two increments. LambdaCanary10Percent5Minutes sends 10 percent of traffic to the new version, waits five minutes, and then shifts the remaining 90 percent at once. If a configured CloudWatch alarm fires during the wait, CodeDeploy can roll the alias back to the original version.",
+  "why": [
+   "Incorrect: linear configurations shift 10 percent every minute in equal steps, not a single 10 percent step followed by everything else.",
+   "Incorrect: AllAtOnce shifts all traffic immediately, with no 10 percent trial period.",
+   "Correct: this canary shifts 10 percent, waits 5 minutes, and then shifts the remaining 90 percent.",
+   "Incorrect: this linear configuration shifts 10 percent every two minutes until all traffic has moved."
+  ],
+  "ref": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-configurations.html"
+ },
+ {
+  "id": "m1-d3-10",
+  "domain": 3,
+  "skill": "3.3.4",
+  "type": "single",
+  "select": 1,
+  "stem": "A company uses AWS CodeDeploy blue/green deployments for an Amazon ECS service behind an Application Load Balancer that has a production listener and a test listener. The team wants a Lambda function to run automated integration tests against the replacement task set through the test listener and to trigger a rollback if the tests fail, before the production listener sends any traffic to the new tasks. In which AppSpec lifecycle hook should the function be registered?",
+  "options": [
+   "AfterAllowTestTraffic",
+   "BeforeInstall",
+   "AfterAllowTraffic",
+   "ApplicationStart"
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "In an ECS blue/green deployment, AfterAllowTestTraffic runs after the test listener starts sending traffic to the replacement task set, and before production traffic is shifted. A validation function registered there can test the new tasks through the test listener and report Failed to CodeDeploy, which triggers a rollback. For ECS, the hooks run in the order BeforeInstall, AfterInstall, AfterAllowTestTraffic, BeforeAllowTraffic, AfterAllowTraffic.",
+  "why": [
+   "Correct: this hook runs after the test listener reaches the replacement task set and before any production traffic shifts.",
+   "Incorrect: BeforeInstall runs before the replacement task set is created, so there is nothing to test yet.",
+   "Incorrect: AfterAllowTraffic runs after production traffic has already moved to the new tasks.",
+   "Incorrect: ApplicationStart is a lifecycle event for EC2/On-Premises deployments and is not available for ECS."
+  ],
+  "ref": "https://docs.aws.amazon.com/codedeploy/latest/userguide/reference-appspec-file-structure-hooks.html"
+ },
+ {
+  "id": "m1-d3-11",
+  "domain": 3,
+  "skill": "3.3.5",
+  "type": "single",
+  "select": 1,
+  "stem": "An AWS CodePipeline pipeline has Source, Build, DeployToStaging, and DeployToProd stages. The release manager must review the staging environment and explicitly approve each release before it is deployed to production. The release manager also wants an email whenever an approval is waiting. What is the MOST efficient way to meet these requirements?",
+  "options": [
+   "Add a CodeBuild action to DeployToProd that polls an S3 bucket until the manager uploads an approval file.",
+   "Disable the transition into DeployToProd and have the release manager re-enable it after reviewing staging.",
+   "Create an Amazon EventBridge rule that stops the pipeline execution each time DeployToStaging succeeds.",
+   "Add a manual approval action before DeployToProd that notifies an SNS topic with an email subscription."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "A CodePipeline manual approval action stops the pipeline at that point until an authorized user approves or rejects it. If you configure the action with an Amazon SNS topic, CodePipeline publishes a notification when the approval is pending, and an email subscription on the topic sends it to the release manager. This is built in and needs no custom code.",
+  "why": [
+   "Incorrect: a polling CodeBuild action is a custom workaround. It costs build minutes and can time out.",
+   "Incorrect: disabling a transition does hold releases, but it does not send a notification and depends on someone remembering to re-enable it.",
+   "Incorrect: stopping the execution ends the release, and there is no built-in way to approve it and continue.",
+   "Correct: a manual approval action with an SNS notification gates production and emails the approver."
+  ],
+  "ref": "https://docs.aws.amazon.com/codepipeline/latest/userguide/approvals.html"
+ },
+ {
+  "id": "m1-d3-12",
+  "domain": 3,
+  "skill": "3.3.1",
+  "type": "single",
+  "select": 1,
+  "stem": "A data science team is moving a Python inference function to AWS Lambda. Its dependencies, a machine learning framework and model files, are about 3 GB uncompressed. The team wants every dependency packaged in the deployment artifact, so nothing is downloaded while the function initializes. Which packaging approach should the developer use?",
+  "options": [
+   "Split the dependencies across five Lambda layers and attach all of the layers to a .zip-based function.",
+   "Package the function and its dependencies as a container image in Amazon ECR and deploy it to Lambda.",
+   "Upload the .zip deployment package to Amazon S3 first so that the size limit for direct uploads does not apply.",
+   "Request a Service Quotas increase for the maximum unzipped deployment package size of .zip-based functions."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "A .zip-based function has a fixed limit of 250 MB unzipped, and that limit includes all of its layers. A Lambda container image can be up to 10 GB uncompressed, including all image layers. A 3 GB set of dependencies fits in a container image stored in Amazon ECR, and it ships with the artifact, so nothing is downloaded at runtime.",
+  "why": [
+   "Incorrect: the 250 MB unzipped limit covers the function and all of its layers combined, so splitting into layers does not help.",
+   "Correct: container images support up to 10 GB, which is enough to package the 3 GB of dependencies with the function.",
+   "Incorrect: uploading through S3 only avoids the 50 MB direct upload limit. The 250 MB unzipped limit still applies.",
+   "Incorrect: the 250 MB unzipped deployment package size is a fixed quota that cannot be increased."
+  ],
+  "ref": "https://docs.aws.amazon.com/lambda/latest/dg/images-create.html"
+ },
+ {
+  "id": "m1-d3-13",
+  "domain": 3,
+  "skill": "3.3.2",
+  "type": "multi",
+  "select": 2,
+  "stem": "A developer runs an Amazon ECS service on AWS Fargate with a desired count of 4 tasks and uses the rolling update (ECS) deployment controller. When the developer deploys a new task definition revision, the service must never run fewer than 4 healthy tasks. If the new tasks repeatedly fail to reach a steady state, the service must automatically return to the last deployment that worked. Which TWO configuration changes meet these requirements? (Select TWO.)",
+  "options": [
+   "Set minimumHealthyPercent to 50 and maximumPercent to 100 in the deployment configuration.",
+   "Set minimumHealthyPercent to 100 and maximumPercent to 200 in the deployment configuration.",
+   "Change the deployment controller to EXTERNAL and run every deployment from a custom script.",
+   "Set the service's desired count to 0 before registering each new task definition revision.",
+   "Turn on the deployment circuit breaker for the service with the rollback option enabled."
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explanation": "minimumHealthyPercent sets the lower limit of running, healthy tasks during a rolling update, and maximumPercent sets the upper limit. A value of 100/200 lets ECS start new tasks before it stops old ones, so capacity never drops below 4. The deployment circuit breaker with rollback enabled detects a deployment that cannot reach steady state and rolls the service back to the most recent COMPLETED deployment.",
+  "why": [
+   "Incorrect: a minimum of 50 percent lets ECS stop half the tasks during the deployment, which breaks the capacity requirement.",
+   "Correct: this keeps all 4 tasks running while up to 4 new tasks start alongside them.",
+   "Incorrect: an external controller moves deployment logic into custom tooling and does not provide automatic rollback.",
+   "Incorrect: scaling to 0 causes a full outage during each deployment.",
+   "Correct: the circuit breaker with rollback automatically returns the service to the last completed deployment when the new one fails."
+  ],
+  "ref": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html"
+ },
+ {
+  "id": "m1-d3-14",
+  "domain": 3,
+  "skill": "3.3.6",
+  "type": "single",
+  "select": 1,
+  "stem": "A company runs a web application in a load-balanced AWS Elastic Beanstalk environment. For each new application version, the team requires that full capacity is maintained throughout the deployment, that existing instances are never modified, and that a failed deployment can be undone quickly by terminating only the new instances. Which deployment policy should the team choose?",
+  "options": [
+   "Rolling",
+   "All at once",
+   "Immutable",
+   "Rolling with an additional batch"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "An immutable deployment launches a full set of new instances in a temporary Auto Scaling group and moves them into the environment only after they pass health checks. The original instances keep serving traffic and are never changed. If the deployment fails, Elastic Beanstalk terminates only the new instances, so rollback is fast and safe.",
+  "why": [
+   "Incorrect: rolling deploys to existing instances in batches, which reduces capacity and modifies the original instances.",
+   "Incorrect: all at once updates every existing instance at the same time and can cause a short outage.",
+   "Correct: immutable keeps full capacity, never touches the original instances, and rolls back by terminating the new ones.",
+   "Incorrect: this keeps full capacity, but it still deploys the new version to existing instances in batches."
+  ],
+  "ref": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html"
+ },
+ {
+  "id": "m1-d4-01",
+  "domain": 4,
+  "skill": "4.1.3",
+  "type": "single",
+  "select": 1,
+  "stem": "A Lambda function writes a log line that contains the text \"ERROR\" whenever a request fails. An on-call developer needs a CloudWatch Logs Insights query that shows how many error lines were logged in each 5-minute interval during the last 6 hours, to see when the failures started. Which query should the developer run?",
+  "options": [
+   "fields @timestamp | filter @message = \"ERROR\" | sort @timestamp desc | limit 5",
+   "stats count(*) by @logStream | filter @message like /ERROR/ | bin(5m)",
+   "filter @message like /ERROR/ | stats count(*) as errors by bin(5m)",
+   "fields @message | parse @message \"ERROR *\" as errors | limit 300"
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "The filter command with like and a regular expression keeps only the log events whose message contains ERROR. The stats command with count(*) grouped by bin(5m) then counts those events in 5-minute buckets, which shows when the error rate rose. You set the 6-hour time range in the Logs Insights time selector.",
+  "why": [
+   "Incorrect: = \"ERROR\" matches only messages that are exactly ERROR, and the query lists 5 raw events instead of counting by interval.",
+   "Incorrect: the commands are in the wrong order (filter runs after stats), and bin() is a function used inside stats, not a command on its own.",
+   "Correct: this filters error lines and counts them in 5-minute bins.",
+   "Incorrect: parse extracts a field from each line, but nothing counts the events or groups them by time interval."
+  ],
+  "ref": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_QuerySyntax-examples.html"
+ },
+ {
+  "id": "m1-d4-02",
+  "domain": 4,
+  "skill": "4.1.2",
+  "type": "single",
+  "select": 1,
+  "stem": "A developer instruments an order service with AWS X-Ray. Support engineers need to find all traces for a specific customer ID and payment provider by using filter expressions. The developer also wants to attach the full order payload, a nested JSON object, to each trace for troubleshooting, but nobody needs to search on it. How should the developer record this data?",
+  "options": [
+   "Record the customer ID and payment provider as annotations, and record the order payload as metadata.",
+   "Record the customer ID and payment provider as metadata, and record the order payload as an annotation.",
+   "Record all three values as metadata, because X-Ray indexes metadata values for use in filter expressions.",
+   "Record all three values as annotations, because annotations can store objects and lists of any size or type."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "Annotations are key-value pairs with string, number, or Boolean values. X-Ray indexes them (up to 50 per trace), so you can use them in filter expressions and GetTraceSummaries. Metadata can hold values of any type, including objects and lists, but it is not indexed. That makes metadata the right place for a large payload that you only need to read in the trace details.",
+  "why": [
+   "Correct: searchable values belong in annotations, and the nested payload that nobody searches on belongs in metadata.",
+   "Incorrect: metadata is not indexed, so customer ID and payment provider could not be used in filters, and annotations cannot hold nested objects.",
+   "Incorrect: X-Ray does not index metadata, so filter expressions cannot use it.",
+   "Incorrect: annotations accept only simple string, number, or Boolean values, not nested objects."
+  ],
+  "ref": "https://docs.aws.amazon.com/xray/latest/devguide/xray-concepts.html"
+ },
+ {
+  "id": "m1-d4-03",
+  "domain": 4,
+  "skill": "4.1.4",
+  "type": "multi",
+  "select": 2,
+  "stem": "A developer creates an AWS CloudFormation stack in a test account. Stack creation fails, the stack rolls back, and by the time the developer looks, the resources that were created have already been deleted, which makes the failure hard to investigate. Which TWO actions will help the developer find the root cause? (Select TWO.)",
+  "options": [
+   "Review the stack events for the first resource with a CREATE_FAILED status and read its status reason.",
+   "Turn on termination protection for the stack so that resources are kept after a failed stack creation.",
+   "Create the stack again with the Preserve successfully provisioned resources option (--disable-rollback).",
+   "Run the continue-update-rollback command so that creation resumes from the resource that failed.",
+   "Add a DeletionPolicy of Snapshot to every resource so that CloudFormation can restore them afterward."
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explanation": "The stack events list each resource operation in order. The first CREATE_FAILED event usually shows the original error, while later failures are often side effects of the rollback. Creating the stack again with the stack failure option set to preserve successfully provisioned resources (--disable-rollback or --on-failure DO_NOTHING) leaves the resources in place, so the developer can inspect them and then retry or roll back.",
+  "why": [
+   "Correct: the status reason on the first CREATE_FAILED event usually identifies the root cause.",
+   "Incorrect: termination protection stops someone from deleting the stack. It does not stop the automatic rollback after a failed create.",
+   "Correct: turning off rollback keeps the provisioned resources so the developer can investigate them.",
+   "Incorrect: continue-update-rollback is for stacks stuck in UPDATE_ROLLBACK_FAILED. It does not apply to a failed stack creation.",
+   "Incorrect: snapshots apply only to some resource types and keep data, not a working environment to debug, so they do not explain the failure."
+  ],
+  "ref": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stack-failure-options.html"
+ },
+ {
+  "id": "m1-d4-04",
+  "domain": 4,
+  "skill": "4.1.1",
+  "type": "single",
+  "select": 1,
+  "stem": "A batch application invokes a Lambda function synchronously through the AWS SDK. During peak hours, some calls fail with TooManyRequestsException. In CloudWatch, the function's Throttles metric rises while ConcurrentExecutions levels off at exactly 50, the reserved concurrency set on the function. The account has plenty of unreserved concurrency, and the Duration and Errors metrics look normal. Which action MOST directly resolves the failures?",
+  "options": [
+   "Increase the function's memory so that each invocation finishes sooner and frees its slot faster.",
+   "Increase the function's timeout so that throttled invocations wait longer before they fail.",
+   "Configure provisioned concurrency of 100 on an alias of the function to absorb the peak traffic.",
+   "Raise the function's reserved concurrency to a value that covers the peak concurrent demand."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Reserved concurrency guarantees capacity for a function and also caps it. ConcurrentExecutions leveling off at the reserved value while Throttles rises shows that the function is hitting its own cap, not the account limit. Raising the reserved concurrency, which the unused account concurrency allows, removes the throttling.",
+  "why": [
+   "Incorrect: Duration is already normal, and the bottleneck is the concurrency cap, not how fast each invocation runs.",
+   "Incorrect: Lambda rejects throttled invocations before they run, so the function timeout has no effect on them.",
+   "Incorrect: provisioned concurrency cannot exceed the function's reserved concurrency, so it cannot raise the cap of 50.",
+   "Correct: raising the reserved concurrency lifts the per-function cap that is causing the throttles."
+  ],
+  "ref": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html"
+ },
+ {
+  "id": "m1-d4-05",
+  "domain": 4,
+  "skill": "4.2.2",
+  "type": "single",
+  "select": 1,
+  "stem": "A developer wants a Lambda function to publish a custom CloudWatch metric named OrderValue, with Region and SalesChannel dimensions, on every invocation. The function is latency-sensitive, so the developer does not want to add synchronous calls to the CloudWatch API, and the individual order values must stay queryable in the logs. What is the MOST efficient way to emit the metric?",
+  "options": [
+   "Call the PutMetricData API at the end of each invocation with the OrderValue data point.",
+   "Write each value to the logs in CloudWatch Embedded Metric Format with the dimensions.",
+   "Create a metric filter that counts the log lines that contain the text \"OrderValue\".",
+   "Turn on CloudWatch Lambda Insights so that OrderValue is collected as a built-in metric."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "With Embedded Metric Format (EMF), the function writes a structured JSON log entry that includes an _aws metadata block, and CloudWatch extracts the metrics from it asynchronously. No synchronous API call is added to the invocation. The full log event, including the dimensions and the value, stays in CloudWatch Logs where Logs Insights can query it.",
+  "why": [
+   "Incorrect: PutMetricData is a synchronous API call that adds latency to each invocation and does not keep the raw values in the logs.",
+   "Correct: EMF publishes custom metrics with dimensions from log output, with no extra API calls, and keeps the raw events queryable.",
+   "Incorrect: counting matching lines records how many there are, not the order amounts, so the OrderValue values are lost.",
+   "Incorrect: Lambda Insights collects system-level metrics such as memory and CPU. It does not collect business values defined by the application."
+  ],
+  "ref": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Embedded_Metric_Format.html"
+ },
+ {
+  "id": "m1-d4-06",
+  "domain": 4,
+  "skill": "4.2.1",
+  "type": "single",
+  "select": 1,
+  "stem": "A team's Lambda functions write free-form text log lines, and engineers struggle to filter CloudWatch Logs by fields such as requestId, userId, and log level. The team wants every log entry to be a JSON object so that CloudWatch Logs Insights discovers the fields automatically. The team also wants to drop DEBUG entries in production without changing code. What should the developer do?",
+  "options": [
+   "Create a subscription filter that streams each log group to Amazon OpenSearch Service so that it can parse the fields.",
+   "Add a metric filter for each field so that its values become CloudWatch metric dimensions that can be queried.",
+   "Set each function's log format to JSON, log objects that contain the fields, and set the application log level.",
+   "Turn on X-Ray active tracing so that each log line is converted into a trace segment that can be searched."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "Lambda advanced logging controls let you set a function's log format to JSON, so its output is a structured JSON object that Logs Insights indexes automatically. With JSON format, you can also set the application log level and system log level, and Lambda drops entries below that level (such as DEBUG) without any code change.",
+  "why": [
+   "Incorrect: streaming to OpenSearch adds infrastructure and cost, and it does not make the log entries structured or filter them by level.",
+   "Incorrect: metric filters produce numeric metrics. They do not make the log events structured or searchable by field.",
+   "Correct: the JSON log format gives structured, auto-discovered fields, and log-level filtering removes DEBUG entries through configuration.",
+   "Incorrect: tracing records request timing. It does not change the log format or filter log lines."
+  ],
+  "ref": "https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs-logformat.html"
+ },
+ {
+  "id": "m1-d4-07",
+  "domain": 4,
+  "skill": "4.2.3",
+  "type": "single",
+  "select": 1,
+  "stem": "A team wants to email its on-call distribution list whenever an AWS CodeDeploy deployment in the production deployment group succeeds or fails. The team does not want to write or maintain any custom code for these notifications. Which solution meets these requirements?",
+  "options": [
+   "Create an EventBridge rule that matches CodeDeploy deployment state-change events and targets an SNS topic.",
+   "Create a CloudWatch alarm on a CodeDeploy DeploymentSuccess metric and send the alarm notifications to SNS.",
+   "Turn on AWS CloudTrail data events for CodeDeploy and configure CloudTrail to email the team for each event.",
+   "Register a Lambda function in the AfterAllowTraffic hook that sends an email through the Amazon SES API."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "CodeDeploy sends deployment and instance state-change events to Amazon EventBridge. A rule that matches deployment SUCCESS and FAILURE states can target an Amazon SNS topic directly, and an email subscription on the topic delivers the notifications. You write no code. A CodeDeploy trigger that points to an SNS topic would also work.",
+  "why": [
+   "Correct: an EventBridge rule on CodeDeploy state-change events with an SNS target sends the notifications without code.",
+   "Incorrect: CodeDeploy does not publish a DeploymentSuccess metric to CloudWatch that an alarm could watch.",
+   "Incorrect: CloudTrail records API activity and cannot send emails per event, and deployment results are not delivered as data events.",
+   "Incorrect: this needs custom code, and a hook that runs only during a successful traffic shift cannot report failed deployments."
+  ],
+  "ref": "https://docs.aws.amazon.com/codedeploy/latest/userguide/monitoring-cloudwatch-events.html"
+ },
+ {
+  "id": "m1-d4-08",
+  "domain": 4,
+  "skill": "4.2.4",
+  "type": "multi",
+  "select": 2,
+  "stem": "A Lambda function invoked through Amazon API Gateway reads from a DynamoDB table and calls a third-party HTTP API. Users report slow responses. The developer wants a trace map and trace timelines that show how long each downstream call takes. The function's execution role already allows it to send trace data to AWS X-Ray. Which TWO actions should the developer take? (Select TWO.)",
+  "options": [
+   "Install the X-Ray daemon and run it as a background process from inside the function code.",
+   "Turn on active tracing in the function configuration so that invocations are sampled.",
+   "Turn on AWS CloudTrail data events for the Lambda function and for the DynamoDB table.",
+   "Instrument the AWS SDK and HTTP clients with the X-Ray SDK or AWS Distro for OpenTelemetry.",
+   "Turn on detailed CloudWatch metrics for the API Gateway stage that invokes the function."
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explanation": "Active tracing makes Lambda sample incoming requests and record segments for the function. Lambda already runs the X-Ray daemon for you. To see each DynamoDB and HTTP call as its own subsegment with timing, the code must instrument those clients with the X-Ray SDK or with AWS Distro for OpenTelemetry (ADOT).",
+  "why": [
+   "Incorrect: Lambda runs the X-Ray daemon for you when tracing is on, so you do not install it yourself.",
+   "Correct: active tracing makes Lambda create and send trace segments for the invocations.",
+   "Incorrect: CloudTrail data events log API activity for auditing. They do not show the latency of each call within a request.",
+   "Correct: instrumenting the SDK and HTTP clients produces a timed subsegment for each downstream call.",
+   "Incorrect: detailed stage metrics show API-level latency but cannot break down the time spent on calls inside the function."
+  ],
+  "ref": "https://docs.aws.amazon.com/lambda/latest/dg/services-xray.html"
+ },
+ {
+  "id": "m1-d4-09",
+  "domain": 4,
+  "skill": "4.3.1",
+  "type": "single",
+  "select": 1,
+  "stem": "A Node.js Lambda function behind API Gateway serves a mobile app. Every weekday at 08:00 traffic jumps sharply, and users see multi-second latency on the first requests because of cold starts. Traffic is low for the rest of the day, and the team wants to keep costs as low as possible. What should the developer do?",
+  "options": [
+   "Set reserved concurrency on the function equal to the expected peak number of concurrent requests.",
+   "Configure provisioned concurrency on an alias and use scheduled scaling to raise it before the peak.",
+   "Increase the function's memory to the maximum so that initialization code runs with more CPU available.",
+   "Create an EventBridge rule that invokes the function once a minute to keep one execution environment warm."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "Provisioned concurrency keeps execution environments initialized ahead of time, which removes cold-start latency for the requests they serve. It must be set on a published version or alias, not on $LATEST. For predictable peaks, Application Auto Scaling scheduled scaling can raise provisioned concurrency just before 08:00 and lower it afterward, so the team pays for it only during the peak.",
+  "why": [
+   "Incorrect: reserved concurrency sets aside and caps capacity, but it does not pre-initialize any environments, so cold starts continue.",
+   "Correct: scheduled provisioned concurrency pre-warms environments only around the predictable peak, which balances latency and cost.",
+   "Incorrect: more memory can shorten initialization a little, but every new environment still has a cold start and each invocation costs more.",
+   "Incorrect: a single warm environment cannot absorb a sharp spike that needs many concurrent environments."
+  ],
+  "ref": "https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html"
+ },
+ {
+  "id": "m1-d4-10",
+  "domain": 4,
+  "skill": "4.3.2",
+  "type": "single",
+  "select": 1,
+  "stem": "A Lambda function that resizes images is configured with 256 MB of memory. CloudWatch shows that the maximum memory used is about 180 MB, but the average duration is 9 seconds, and profiling shows the work is CPU-bound. The team wants to reduce the duration and, if possible, the cost per invocation. What should the developer do?",
+  "options": [
+   "Keep the current memory setting, because the function does not use all of the memory it already has.",
+   "Increase the function timeout and configure provisioned concurrency to avoid cold starts during processing.",
+   "Increase the ephemeral storage for /tmp so that the function can process images on disk more quickly.",
+   "Increase the memory setting, which also allocates proportionally more CPU, and compare duration and cost."
+  ],
+  "answer": [
+   3
+  ],
+  "explanation": "Lambda allocates CPU in proportion to configured memory, and at 1,769 MB a function gets the equivalent of one full vCPU. A CPU-bound function at 256 MB is CPU-starved even though it has memory to spare. Raising memory often shortens the duration enough that the cost per invocation stays the same or drops. Test several settings and compare duration and cost to find the best value.",
+  "why": [
+   "Incorrect: low memory use does not mean the setting is right. For CPU-bound work, the CPU that comes with more memory is what matters.",
+   "Incorrect: a longer timeout and provisioned concurrency do not make the CPU-bound processing run any faster.",
+   "Incorrect: more /tmp space adds storage, not CPU, and storage is not the bottleneck here.",
+   "Correct: more memory brings proportionally more CPU, which shortens CPU-bound runs and can lower the total cost."
+  ],
+  "ref": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-memory.html"
+ },
+ {
+  "id": "m1-d4-11",
+  "domain": 4,
+  "skill": "4.3.3",
+  "type": "multi",
+  "select": 3,
+  "stem": "An application on Amazon EC2 instances consumes messages from an Amazon SQS standard queue. Monitoring shows a very high number of ReceiveMessage calls that return no messages, and each call retrieves at most one message. Some messages are processed twice, because processing takes about 90 seconds while the queue uses the default visibility timeout. Which THREE changes will reduce cost and duplicate processing? (Select THREE.)",
+  "options": [
+   "Set the queue's ReceiveMessageWaitTimeSeconds attribute to 20 to enable long polling.",
+   "Turn the queue into a delay queue by setting DelaySeconds to 90 on the queue.",
+   "Set MaxNumberOfMessages to 10 on each ReceiveMessage call and delete messages in batches.",
+   "Reduce the queue's message retention period so that unprocessed messages expire sooner.",
+   "Increase the visibility timeout to a value longer than the time it takes to process a message.",
+   "Reduce the visibility timeout to 0 so that other consumers can retry the message right away."
+  ],
+  "answer": [
+   0,
+   2,
+   4
+  ],
+  "explanation": "Long polling with a wait time of up to 20 seconds cuts down on empty responses, which reduces the number of billed requests. Receiving up to 10 messages per call and deleting them in batches reduces API calls further. The default visibility timeout is 30 seconds, so a message that takes about 90 seconds to process becomes visible again and another consumer receives it. Setting the timeout above the processing time stops that duplicate delivery.",
+  "why": [
+   "Correct: long polling removes most of the empty ReceiveMessage responses and the cost that comes with them.",
+   "Incorrect: a delay queue only hides new messages for a while when they first arrive. It does not affect empty receives or redelivery after a receive.",
+   "Correct: batching up to 10 messages per receive and delete cuts the number of API requests.",
+   "Incorrect: a shorter retention period risks losing messages and does nothing about empty receives or duplicates.",
+   "Correct: a visibility timeout longer than the processing time stops messages from becoming visible again while they are still being processed.",
+   "Incorrect: a timeout of 0 makes messages visible to other consumers right away, which causes even more duplicate processing."
+  ],
+  "ref": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-short-and-long-polling.html"
+ },
+ {
+  "id": "m1-d4-12",
+  "domain": 4,
+  "skill": "4.3.3",
+  "type": "single",
+  "select": 1,
+  "stem": "When an order is placed, an order service must notify three independent consumers: billing, shipping, and analytics. Each consumer processes messages at its own pace, must be able to retry failures without affecting the others, and must not lose messages if it is unavailable for several hours. The order service should publish each event only once. Which architecture meets these requirements?",
+  "options": [
+   "Publish each event to an Amazon SNS topic with a separate Amazon SQS queue subscribed per consumer.",
+   "Send each event to a single Amazon SQS queue that all three consumers poll and process messages from.",
+   "Publish each event to an Amazon SNS topic and subscribe each consumer's HTTPS endpoint to it directly.",
+   "Send each event to a single SQS FIFO queue and use a different message group ID for each consumer."
+  ],
+  "answer": [
+   0
+  ],
+  "explanation": "In the SNS-to-SQS fan-out pattern, the publisher sends one message to the topic, and SNS delivers a copy to every subscribed queue. Each consumer has its own durable queue. It can work through messages at its own rate, retry them independently (with its own dead-letter queue), and catch up after an outage without affecting the other consumers.",
+  "why": [
+   "Correct: SNS fan-out to one SQS queue per consumer gives each consumer a durable, independent copy of every event.",
+   "Incorrect: on a single shared queue, each message goes to only one consumer, so the other two never see it.",
+   "Incorrect: if an HTTPS endpoint is down for hours, SNS can exhaust its delivery retries, and the consumer cannot buffer messages at its own pace.",
+   "Incorrect: message group IDs control ordering. Each message is still consumed only once, by whichever consumer receives it."
+  ],
+  "ref": "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html"
+ },
+ {
+  "id": "m1-d4-13",
+  "domain": 4,
+  "skill": "4.3.4",
+  "type": "single",
+  "select": 1,
+  "stem": "An application uses an Amazon ElastiCache cluster in front of an Amazon RDS for PostgreSQL database and caches product items with a lazy-loading strategy. Users report that product prices sometimes look outdated long after they are changed in the database, because the old items stay in the cache. Product data is read far more often than it is written. Which change will MOST effectively keep cached prices current?",
+  "options": [
+   "Replace ElastiCache with Amazon DynamoDB Accelerator (DAX) placed in front of the RDS database.",
+   "Move to larger ElastiCache nodes so that more product items fit in the cache at the same time.",
+   "Add write-through so the cache is updated on every database write, and set a TTL on cached items.",
+   "Remove the TTL from cached items so that they are evicted only when the cache runs out of memory."
+  ],
+  "answer": [
+   2
+  ],
+  "explanation": "With lazy loading alone, the cache is filled only on a miss, so an item that changes in the database can stay stale until it expires or is evicted. Write-through updates the cache every time the application writes to the database, so readers see current prices. A TTL bounds staleness for any updates that bypass the write path and evicts items that are never read.",
+  "why": [
+   "Incorrect: DAX is a cache for DynamoDB only and cannot sit in front of an RDS PostgreSQL database.",
+   "Incorrect: larger nodes add capacity but do nothing about stale entries for items that have changed.",
+   "Correct: write-through keeps cached items in step with writes, and a TTL limits how long any stale data can survive.",
+   "Incorrect: without a TTL, stale items stay in the cache longer, which makes the problem worse."
+  ],
+  "ref": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+ },
+ {
+  "id": "m1-d4-14",
+  "domain": 4,
+  "skill": "4.3.4",
+  "type": "single",
+  "select": 1,
+  "stem": "A product catalog API is served through an Amazon CloudFront distribution, and the cache hit ratio is below 10 percent. Analysis shows that clients send many different User-Agent headers and tracking query strings, such as utm_source, that the origin ignores. The origin uses only the category query string to build its responses. What should the developer do to improve the cache hit ratio?",
+  "options": [
+   "Forward all headers and query strings to the origin so that CloudFront can recognize identical responses.",
+   "Use a cache policy whose cache key includes only the category query string and no extra headers.",
+   "Lower the default TTL on the distribution so that cached objects are refreshed from the origin more often.",
+   "Create an invalidation for the /* path after each deployment so that the cached objects always stay fresh."
+  ],
+  "answer": [
+   1
+  ],
+  "explanation": "CloudFront stores a separate cached object for each unique cache key. Including values that the origin ignores, such as User-Agent or utm_source, splits identical responses into many cache entries. A cache policy that puts only the category query string in the cache key lets requests that differ only in those ignored values share one cached object, which raises the hit ratio.",
+  "why": [
+   "Incorrect: forwarding everything adds every header and query string to the cache key, which lowers the hit ratio even further.",
+   "Correct: a cache key with only the values the origin actually uses produces far more cache hits.",
+   "Incorrect: a shorter TTL makes objects expire sooner, which lowers the hit ratio.",
+   "Incorrect: invalidations remove objects from the cache. They do not fix the fragmented cache key."
+  ],
+  "ref": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/understanding-the-cache-key.html"
+ }
+]

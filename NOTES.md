@@ -12,3 +12,4 @@
 - Mock exam 1 is written. Recommended timing: end of Week 4 as a midpoint check. It can also be taken now as a baseline (expect a low score).
 - Mock exams 2 and 3 are still to be written, with fresh questions only and no reuse from mock 1.
 - When the learner reports quiz or mock results, write a learning record for misconceptions and weak domains, and adjust the next lessons accordingly.
+- Question-writing rule learned from Mock 1: check that the correct option isn't disproportionately the longest one. Mock 1 was 24/54 at first and is 7/54 after the fix. Run that check on every new question bank.
