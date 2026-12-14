@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 2 · IAM policies and evaluation logic</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<div class="crumbs"><a href="../index.html">Course home</a> · <a href="../reference/roadmap.html">Roadmap</a> · Week 1 · Lesson 2 of 23</div>
+<h1>IAM policies and evaluation logic</h1>
+<p class="subtitle">Allow or deny? AWS decides with one fixed algorithm. Learn it once and most IAM exam questions take a few seconds.</p>
+<div class="meta">
+  <span>Domain 2 · Security (26%)</span>
+  <span class="tag">2.1.2 Implement access control</span>
+  <span class="tag">2.1.6 Define permissions for principals and resources</span>
+  <span>≈ 60 min incl. lab</span>
+</div>
+
+<div class="callout win">
+  <p>Given an identity policy, a resource policy and maybe a boundary, you can say <strong>allowed or denied, and why</strong>, without guessing. In the lab, AWS's own policy simulator will confirm your prediction for all three possible outcomes.</p>
+</div>
+
+<h2>0. Warm-up: Lesson 1, from memory</h2>
+<p>Your Lesson 1 quiz scored 4/8. These three questions retest the ideas you missed, in new wording. Answer them <strong>before</strong> reading on, without looking back at Lesson 1. Struggling to recall is what makes it stick.</p>
+<div id="warmup"></div>
+
+<h2>1. The shape of a policy</h2>
+<p>A policy is JSON. Every statement answers four questions:<a class="cite" href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements.html">[elements]</a></p>
+<pre><code>{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect":   "Allow",                          // or "Deny"
+    "Action":   ["s3:GetObject"],                 // which API calls
+    "Resource": "arn:aws:s3:::reports-bucket/*",  // on what
+    "Condition": { "Bool": { "aws:MultiFactorAuthPresent": "true" } }  // only when (optional)
+  }]
+}</code></pre>
+<p>Where the policy is attached decides its type:</p>
+<table>
+  <tr><th>Type</th><th>Attached to</th><th>Has <code>Principal</code>?</th><th>Example</th></tr>
+  <tr><td><strong>Identity-based</strong></td><td>A user, group or role</td><td>No. The principal is whoever it's attached to.</td><td>Lambda execution role policy</td></tr>
+  <tr><td><strong>Resource-based</strong></td><td>The resource itself</td><td><strong>Yes</strong>, it names who is allowed</td><td>S3 bucket policy, Lambda function policy, role trust policy, KMS key policy, SQS queue policy</td></tr>
+  <tr><td>Permissions boundary</td><td>A user or role</td><td>No</td><td>Sets the <em>maximum</em> permissions. It never grants anything.</td></tr>
+  <tr><td>Session policy</td><td>Passed when calling AssumeRole</td><td>No</td><td>Narrows one session. It never grants anything.</td></tr>
+</table>
+<p>Recognise a resource-based policy by its <code>Principal</code> element. The role trust policy from Lesson 1 was one.</p>
+
+<h2>2. The evaluation algorithm</h2>
+<p>For a request inside one account, AWS applies these rules in this order:<a class="cite" href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html">[deny/allow]</a></p>
+<ol class="chain">
+  <li><strong>Start at deny.</strong> Everything is denied by default. This is an <em>implicit deny</em>.</li>
+  <li class="hl"><strong>Any explicit <code>Deny</code> that matches wins.</strong> It doesn't matter which policy holds it or how many Allows exist.</li>
+  <li>Otherwise, you need an <strong>Allow</strong> from the identity-based policy <em>or</em> the resource-based policy. Either is enough in the same account.<a class="cite" href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html">[same account]</a></li>
+  <li>A boundary, session policy or SCP, if one is present, must <em>also</em> allow the action. They are filters, not grants.</li>
+</ol>
+<p>In one line: <strong>an explicit deny beats an allow, and an allow beats the default deny.</strong> You already reasoned this way in Lesson 1 Q6. The only twist there was that <code>GetCallerIdentity</code> is the one call AWS exempts from denies.</p>
+
+<h3>Same account vs cross-account</h3>
+<table>
+  <tr><th></th><th>Identity policy needed?</th><th>Resource policy needed?</th></tr>
+  <tr><td>Same account</td><td colspan="2">Either one is enough. The result is the <strong>union</strong> of the two.</td></tr>
+  <tr><td>Cross-account</td><td><strong>Yes</strong>, in the caller's account</td><td><strong>Yes</strong>, naming the caller</td></tr>
+</table>
+<p>Cross-account access needs both sides: the resource owner must name the outside principal, and the outside account must still give its own principal permission to make the call.<a class="cite" href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html">[cross-account]</a></p>
+
+<h3>Filters: boundaries, session policies, SCPs</h3>
+<p>Effective permissions are the <strong>intersection</strong> of the identity policy and the boundary.<a class="cite" href="https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html">[boundaries]</a> A role with <code>AdministratorAccess</code> and a boundary that lists only S3 can do <em>only</em> S3. A session policy passed to AssumeRole works the same way for that session.<a class="cite" href="https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html">[AssumeRole]</a> Service control policies (SCPs) in AWS Organizations limit whole accounts in the same way.</p>
+
+<div class="callout exam">
+  <p>"Which change <em>grants</em> access?" A permissions boundary, session policy or SCP is never the answer. They can only take permissions away.</p>
+</div>
+
+<h2>3. Three traps that show up on the exam</h2>
+<h3>Trap 1: bucket ARN vs object ARN</h3>
+<p><code>s3:ListBucket</code> acts on the <strong>bucket</strong> (<code>arn:aws:s3:::reports</code>). <code>s3:GetObject</code> and <code>s3:PutObject</code> act on <strong>objects</strong> (<code>arn:aws:s3:::reports/*</code>). Put ListBucket on <code>/*</code> and listing fails while reads work.<a class="cite" href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/example-policies-s3.html">[S3 examples]</a></p>
+
+<h3>Trap 2: who calls Lambda vs what Lambda calls</h3>
+<p>The <strong>execution role</strong> (identity-based) controls what the function can do. The <strong>function policy</strong> (resource-based) controls <em>who may invoke it</em>, for example API Gateway, S3 or EventBridge. If API Gateway can't invoke your function, fix the function's resource-based policy, not the execution role.<a class="cite" href="https://docs.aws.amazon.com/lambda/latest/dg/access-control-resource-based.html">[Lambda resource policy]</a></p>
+
+<h3>Trap 3: conditions</h3>
+<p>Conditions make a statement apply only in some situations. Keys you should recognise: <code>aws:MultiFactorAuthPresent</code> (MFA used), <code>aws:SourceIp</code> (caller's IP), <code>aws:SecureTransport</code> (HTTPS only), <code>aws:PrincipalTag/…</code> (tag on the caller).<a class="cite" href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html">[condition keys]</a> A common pattern is a <code>Deny</code> with a condition, such as "deny all S3 calls when <code>aws:SecureTransport</code> is false".</p>
+
+<div class="callout exam">
+  <p>Read the question twice before the options. Lesson 1 Q3 was lost to a misread, and on the exam that costs as much as not knowing. Find the noun the question is about (<em>which role? which policy? grants or restricts?</em>) before you look at the answers.</p>
+</div>
+
+<h2>4. Lab: one rule, three outcomes</h2>
+<p><strong>Cost:</strong> effectively free. IAM and CloudShell cost nothing, and two tiny S3 objects for a few minutes cost a fraction of a cent. Sign in as your IAM or Identity Center admin user, <strong>not root</strong>. Use <strong>CloudShell</strong> again.</p>
+<ol class="steps">
+  <li>Create a bucket with one public and one secret object:
+<pre><code>ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+BUCKET=dva-lab2-${ACCOUNT}-$RANDOM
+aws s3 mb s3://$BUCKET
+echo "hello" &gt; a.txt; echo "classified" &gt; b.txt
+aws s3 cp a.txt s3://$BUCKET/public/a.txt
+aws s3 cp b.txt s3://$BUCKET/secret/b.txt</code></pre></li>
+
+  <li>Create a role that allows reading the whole bucket but <strong>explicitly denies</strong> <code>secret/</code>. Note that ListBucket goes on the <em>bucket</em> ARN (Trap 1):
+<pre><code>cat &gt; trust.json &lt;&lt;EOF
+{ "Version": "2012-10-17", "Statement": [{ "Effect": "Allow",
+  "Principal": { "AWS": "arn:aws:iam::${ACCOUNT}:root" }, "Action": "sts:AssumeRole" }] }
+EOF
+cat &gt; perms.json &lt;&lt;EOF
+{ "Version": "2012-10-17", "Statement": [
+  { "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::${BUCKET}" },
+  { "Effect": "Allow", "Action": "s3:GetObject",  "Resource": "arn:aws:s3:::${BUCKET}/*" },
+  { "Effect": "Deny",  "Action": "s3:GetObject",  "Resource": "arn:aws:s3:::${BUCKET}/secret/*" } ] }
+EOF
+aws iam create-role --role-name dva-lab2-reader --assume-role-policy-document file://trust.json
+aws iam put-role-policy --role-name dva-lab2-reader --policy-name read-not-secret \
+  --policy-document file://perms.json
+ROLE_ARN=arn:aws:iam::${ACCOUNT}:role/dva-lab2-reader</code></pre></li>
+
+  <li><strong>Predict first, then check.</strong> Write down allow or deny for each of the three calls below, then ask the IAM policy simulator, which runs AWS's real evaluation logic:<a class="cite" href="https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html">[simulator]</a>
+<pre><code>sim() { aws iam simulate-principal-policy --policy-source-arn $ROLE_ARN \
+  --action-names "$1" --resource-arns "$2" \
+  --query 'EvaluationResults[0].EvalDecision' --output text; }
+sim s3:GetObject    arn:aws:s3:::${BUCKET}/public/a.txt   # ?
+sim s3:GetObject    arn:aws:s3:::${BUCKET}/secret/b.txt   # ?
+sim s3:DeleteObject arn:aws:s3:::${BUCKET}/public/a.txt   # ?</code></pre>
+  Expected: <code>allowed</code>, <code>explicitDeny</code>, <code>implicitDeny</code>. Those are the three outcomes from section 2.</li>
+
+  <li>Now try it for real with the role's credentials. This repeats Lesson 1, so do it from memory as far as you can:
+<pre><code>read AK SK ST &lt;&lt;&lt; $(aws sts assume-role --role-arn $ROLE_ARN --role-session-name lab2 \
+  --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text)
+export AWS_ACCESS_KEY_ID=$AK AWS_SECRET_ACCESS_KEY=$SK AWS_SESSION_TOKEN=$ST
+aws s3 ls s3://$BUCKET --recursive           # works: ListBucket on bucket ARN
+aws s3 cp s3://$BUCKET/public/a.txt -        # prints "hello"
+aws s3 cp s3://$BUCKET/secret/b.txt -        # 403 Forbidden: explicit deny wins over the Allow on /*
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN</code></pre>
+  The <code>secret/</code> object matched <em>both</em> the Allow on <code>/*</code> and the Deny, and the Deny won.</li>
+
+  <li><strong>Clean up</strong>:
+<pre><code>aws iam delete-role-policy --role-name dva-lab2-reader --policy-name read-not-secret
+aws iam delete-role --role-name dva-lab2-reader
+aws s3 rb s3://$BUCKET --force
+rm -f a.txt b.txt trust.json perms.json</code></pre></li>
+</ol>
+<p>If <code>sim</code> errors with AccessDenied, your user lacks <code>iam:SimulatePrincipalPolicy</code>. Admin access includes it. If the real S3 calls in step 4 fail on <code>public/</code> too, wait 10 seconds for IAM changes to propagate and assume the role again.</p>
+
+<h2>5. Primary source</h2>
+<p>Read <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html">How AWS enforcement code logic evaluates requests</a> in the IAM User Guide (≈15 min), including its flowchart. Then read <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html">Cross-account policy evaluation logic</a> (5 min).</p>
+
+<h2>6. Quiz</h2>
+<p>Eight exam-style questions. Before choosing an option on each one, say to yourself which policy type the question is about. Aim for 80%+.</p>
+<div id="quiz"></div>
+
+<div class="callout ask">
+  <p>Questions about trust policies vs resource policies, or why ListBucket is different? Ask Claude. When you're done, add your result to <code>PROGRESS.md</code> (score, which questions you missed, what confused you) and push. The next lesson is written from that.</p>
+</div>
+
+<div class="pager">
+  <span><a href="0001-how-code-gets-aws-credentials.html">← Lesson 1 · Credentials</a></span>
+  <span><a href="../reference/glossary.html">Glossary</a></span>
+  <span>Next: Lesson 3 · Cognito & federation →</span>
+</div>
+</main>
+
+<script src="../assets/quiz.js"></script>
+<script>
+const WARMUP = [
+  { id: 'l2-w1', skill: '2.1.5', type: 'single', select: 1,
+    stem: 'A developer copies AccessKeyId and SecretAccessKey from an AssumeRole response into environment variables. Every AWS CLI call now fails with an error saying the security token in the request is invalid. What did the developer leave out?',
+    options: ['The AWS_SESSION_TOKEN value from the same response', 'The AWS_DEFAULT_REGION value for the role\'s account', 'The IAM user console password as AWS_PASSWORD', 'The role ARN exported as the AWS_ROLE_ARN value'],
+    answer: [0],
+    explanation: 'Temporary credentials have three parts: access key ID, secret access key and session token. Without the session token, AWS can\'t validate an ASIA… key. Console passwords never take part in API calls.',
+    why: ['Correct: the session token is the third, mandatory part of temporary credentials.', 'A missing Region causes a different error and has nothing to do with the token.', 'There is no such variable. Console passwords are never used to sign API requests.', 'A role ARN is only needed to assume the role, not to use the credentials afterwards.'],
+    ref: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_use-resources.html' },
+  { id: 'l2-w2', skill: '2.1.7', type: 'single', select: 1,
+    stem: 'An application on EC2 uses its instance profile credentials to call AssumeRole on RoleB. RoleB has a maximum session duration of 12 hours. What is the largest DurationSeconds value that will succeed?',
+    options: ['900', '3600', '7200', '43200'],
+    answer: [1],
+    explanation: 'Instance profile credentials are role credentials, so assuming RoleB with them is role chaining. Role chaining sessions are limited to 1 hour (3600 seconds), and larger values make the call fail.',
+    why: ['900 works but is the minimum, not the maximum.', 'Correct: role chaining is capped at one hour.', 'Fails: above the one-hour role-chaining limit.', 'Fails: the role\'s 12-hour maximum doesn\'t apply when chaining.'],
+    ref: 'https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html' },
+  { id: 'l2-w3', skill: '2.1.6', type: 'multi', select: 2,
+    stem: 'An IAM user has one policy that allows s3:* and a second policy that explicitly denies s3:GetObject and sts:GetCallerIdentity. Which TWO results will the user see?',
+    options: ['s3:GetObject is allowed by s3:*', 'GetCallerIdentity still succeeds', 'GetCallerIdentity is denied', 's3:GetObject is denied', 'Both calls require MFA first'],
+    answer: [1, 3],
+    explanation: 'An explicit deny beats any allow, so GetObject is denied. GetCallerIdentity is the documented exception: it works even when explicitly denied.',
+    why: ['The explicit deny overrides the allow from s3:*.', 'Correct: GetCallerIdentity is exempt from denies.', 'This is the one call a deny does not block.', 'Correct: explicit deny wins.', 'Neither policy has an MFA condition.'],
+    ref: 'https://docs.aws.amazon.com/STS/latest/APIReference/API_GetCallerIdentity.html' }
+];
+
+const QUESTIONS = [
+  { id: 'l2-q1', skill: '2.1.6', type: 'single', select: 1,
+    stem: 'A role\'s identity-based policy allows s3:* on a bucket. The bucket policy explicitly denies s3:DeleteObject for that role. The role calls DeleteObject on an object in the bucket. What happens?',
+    options: ['Allowed, because the identity policy grants s3:* access', 'Denied, because an explicit deny overrides any allow', 'Allowed, because identity policies are evaluated first', 'Denied, because bucket policies outrank identity policies'],
+    answer: [1],
+    explanation: 'Any matching explicit Deny ends the evaluation with a deny, whichever policy type holds it. The order in which policy types are evaluated doesn\'t matter.',
+    why: ['An allow never overrides an explicit deny.', 'Correct: explicit deny wins.', 'Evaluation order doesn\'t let an allow beat a deny.', 'The result is right but the reason is wrong: no policy type outranks another, the deny wins.'],
+    ref: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html' },
+  { id: 'l2-q2', skill: '2.1.6', type: 'single', select: 1,
+    stem: 'In one AWS account, an IAM role has no identity-based policy that mentions S3. A bucket policy in the same account allows s3:GetObject for that role\'s ARN. The role calls GetObject. What is the result?',
+    options: ['Denied, because the role has no identity policy for S3', 'Denied, because both policy types must allow the access', 'Allowed, because the bucket policy grants the role access', 'Allowed, because roles have implicit access in their account'],
+    answer: [2],
+    explanation: 'Within one account, permissions are the union of identity-based and resource-based policies. An Allow in the bucket policy is enough. Both sides are only required for cross-account access.',
+    why: ['A resource-based allow is enough in the same account.', 'That rule applies to cross-account requests, not same-account ones.', 'Correct: same-account access is the union of both policy types.', 'There is no implicit access. The default is deny.'],
+    ref: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html' },
+  { id: 'l2-q3', skill: '2.1.6', type: 'single', select: 1,
+    stem: 'A role in account A must read objects from a bucket in account B. The bucket policy in account B allows s3:GetObject for the role\'s ARN. Calls from the role still fail with AccessDenied. What should the developer do?',
+    options: ['Add an identity policy in account A that allows the reads', 'Add the role to a second bucket policy on the same bucket', 'Turn off S3 Block Public Access on the bucket in account B', 'Add a permissions boundary in account A allowing the reads'],
+    answer: [0],
+    explanation: 'Cross-account access needs both sides. Account B\'s resource policy names the role, and account A must still allow its role to make the call through an identity-based policy.',
+    why: ['Correct: the caller\'s own account must also allow the action.', 'A bucket has only one bucket policy, and it already allows the role.', 'This isn\'t public access, so Block Public Access is irrelevant.', 'Boundaries only limit permissions. They never grant them.'],
+    ref: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html' },
+  { id: 'l2-q4', skill: '2.1.6', type: 'single', select: 1,
+    stem: 'A policy allows s3:GetObject and s3:ListBucket with Resource "arn:aws:s3:::reports/*". The application can download known objects but cannot list the bucket\'s contents. How should the developer fix the policy?',
+    options: ['Add s3:ListAllMyBuckets on all resources to the same statement', 'Grant s3:ListBucket on the bucket ARN, without the /* suffix', 'Grant s3:ListObjectsV2 as an action on the object resource ARN', 'Add a bucket policy that allows s3:ListBucket for all principals'],
+    answer: [1],
+    explanation: 's3:ListBucket is a bucket-level action, so its Resource must be the bucket ARN (arn:aws:s3:::reports). Object actions such as GetObject use bucket/*.',
+    why: ['ListAllMyBuckets lists the buckets in the account, not a bucket\'s objects.', 'Correct: bucket-level actions need the bucket ARN.', 'The IAM permission for the ListObjectsV2 API is s3:ListBucket.', 'Opening the bucket to everyone is insecure and doesn\'t fix the ARN.'],
+    ref: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/example-policies-s3.html' },
+  { id: 'l2-q5', skill: '2.1.2', type: 'single', select: 1,
+    stem: 'A role has the AdministratorAccess managed policy attached. Its permissions boundary allows only s3:* and dynamodb:*. Code running as the role calls lambda:InvokeFunction. What happens?',
+    options: ['It is allowed, because AdministratorAccess allows every action', 'It is allowed, because boundaries only restrict IAM API actions', 'It is denied, because effective rights are the intersection', 'It is denied, because a boundary replaces the identity policy'],
+    answer: [2],
+    explanation: 'With a boundary, effective permissions are the intersection of the identity policy and the boundary. Lambda is outside the boundary, so the call is denied even though AdministratorAccess allows it.',
+    why: ['The boundary caps what AdministratorAccess can give.', 'Boundaries apply to all services, not just IAM.', 'Correct: an action must be allowed by both the identity policy and the boundary.', 'The boundary doesn\'t replace anything. It filters, so S3 needs the identity policy too.'],
+    ref: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html' },
+  { id: 'l2-q6', skill: '2.1.6', type: 'single', select: 1,
+    stem: 'A developer creates an API Gateway REST API with a Lambda integration using the AWS CLI. Requests fail, and the logs show API Gateway is not permitted to invoke the function. What should the developer change?',
+    options: ['Add lambda:InvokeFunction to the function\'s execution role', 'Attach the AWSLambdaRole managed policy to the API stage', 'Enable IAM authorization on the method for all callers', 'Grant API Gateway invoke rights in the function policy'],
+    answer: [3],
+    explanation: 'Who may invoke a function is controlled by the function\'s resource-based policy. Grant the apigateway.amazonaws.com principal lambda:InvokeFunction (for example with lambda add-permission). The console does this for you; CLI and IaC setups must do it themselves.',
+    why: ['The execution role controls what the function calls, not who calls it.', 'You can\'t attach IAM policies to API stages.', 'This controls who may call the API, not whether API Gateway may call Lambda.', 'Correct: the resource-based policy controls who may invoke the function.'],
+    ref: 'https://docs.aws.amazon.com/lambda/latest/dg/access-control-resource-based.html' },
+  { id: 'l2-q7', skill: '2.1.6', type: 'multi', select: 2,
+    stem: 'Consider requests within a single AWS account that has no SCPs, permissions boundaries or session policies. Which TWO statements about policy evaluation are correct?',
+    options: ['An identity Allow overrides a bucket policy explicit Deny', 'A request no policy mentions is denied by default', 'A permissions boundary alone grants the actions it lists', 'A session policy can add rights the role policy lacks', 'A resource-based Allow alone can grant the access'],
+    answer: [1, 4],
+    explanation: 'Every request starts as an implicit deny, and in the same account an Allow from either policy type is enough. Explicit denies always win, and boundaries and session policies only restrict.',
+    why: ['Explicit deny beats any allow.', 'Correct: the default is an implicit deny.', 'Boundaries cap permissions. They never grant them.', 'Session policies can only narrow a session\'s rights.', 'Correct: same-account access is the union of both policy types.'],
+    ref: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html' },
+  { id: 'l2-q8', skill: '2.1.2', type: 'single', select: 1,
+    stem: 'A security team wants developers to be able to terminate EC2 instances only if they authenticated with MFA. The developer adds a Deny statement for ec2:TerminateInstances with a condition. Which condition key should the statement test?',
+    options: ['aws:MultiFactorAuthPresent', 'aws:SecureTransport', 'aws:SourceIp', 'aws:PrincipalTag'],
+    answer: [0],
+    explanation: 'aws:MultiFactorAuthPresent is true when the request used MFA-authenticated credentials. A common pattern is a Deny with "BoolIfExists": {"aws:MultiFactorAuthPresent": "false"}.',
+    why: ['Correct: this key tells you whether MFA was used.', 'This tests whether the request used HTTPS, not MFA.', 'This tests the caller\'s IP address.', 'This tests tags on the caller, not how they authenticated.'],
+    ref: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html' }
+];
+Quiz.mount(document.getElementById('warmup'), WARMUP, { key: 'lesson-0002-warmup' });
+Quiz.mount(document.getElementById('quiz'), QUESTIONS, { key: 'lesson-0002' });
+</script>
+</body>
+</html>

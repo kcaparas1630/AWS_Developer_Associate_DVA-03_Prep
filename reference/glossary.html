@@ -24,4 +24,19 @@
 <tr><td>Execution role (Lambda)</td><td>The role a Lambda function's code runs as. The runtime puts its credentials in environment variables.</td></tr>
 <tr><td><code>get-caller-identity</code></td><td>STS call that returns who you are (account, user ID, ARN). It needs no permissions.</td></tr>
 </table>
+
+<h2>Policies &amp; evaluation <span class="tag">Lesson 2</span></h2>
+<table>
+<tr><th style="width:28%">Term</th><th>Meaning</th></tr>
+<tr><td>Identity-based policy</td><td>A policy attached to a user, group or role. It has no <code>Principal</code> element.</td></tr>
+<tr><td>Resource-based policy</td><td>A policy attached to a resource (bucket, function, queue, key, role trust). It names the allowed <code>Principal</code>.</td></tr>
+<tr><td>Implicit deny</td><td>The default result when no policy allows a request.</td></tr>
+<tr><td>Explicit deny</td><td>A matching <code>"Effect": "Deny"</code> statement. It overrides any allow, from any policy type.</td></tr>
+<tr><td>Permissions boundary</td><td>A managed policy that sets the <em>maximum</em> permissions of a user or role. Effective permissions are the intersection with the identity policy. It never grants anything.</td></tr>
+<tr><td>Session policy</td><td>A policy passed to AssumeRole that narrows that one session. It never grants anything.</td></tr>
+<tr><td>SCP</td><td>Service control policy (AWS Organizations). Limits what principals in member accounts can do. It never grants anything.</td></tr>
+<tr><td>Condition key</td><td>A value tested in a policy's <code>Condition</code> block, e.g. <code>aws:MultiFactorAuthPresent</code>, <code>aws:SourceIp</code>, <code>aws:SecureTransport</code>.</td></tr>
+<tr><td>Function policy (Lambda)</td><td>A Lambda function's resource-based policy: <em>who may invoke it</em> (API Gateway, S3…). Not the same as the execution role.</td></tr>
+<tr><td>Policy simulator</td><td><code>iam simulate-principal-policy</code>: runs AWS evaluation logic and returns <code>allowed</code>, <code>explicitDeny</code> or <code>implicitDeny</code>.</td></tr>
+</table>
 </main></body></html>

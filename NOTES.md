@@ -13,3 +13,4 @@
 - Mock exams 2 and 3 are still to be written, with fresh questions only and no reuse from mock 1.
 - When the learner reports quiz or mock results, write a learning record for misconceptions and weak domains, and adjust the next lessons accordingly.
 - Question-writing rule learned from Mock 1: check that the correct option isn't disproportionately the longest one. Mock 1 was 24/54 at first and is 7/54 after the fix. Run that check on every new question bank.
+- 2026-12-14: Lesson 2 written after L1 = 4/8. It opens with 3 retrieval questions on session tokens, role chaining and the GetCallerIdentity exception, and adds an exam-trap callout on reading the question first (L1 Q3 misread). See LR-0002.
