@@ -174,3 +174,6 @@ button:disabled { opacity: .4; cursor: default; }
 mark.qual { background: #ffe58a; padding: 0 .15em; border-radius: 2px; }
 .qual-note { margin-top: .5rem; font-size: .82rem; }
 @media print { .recall-hidden, .locked > * { display: block !important; } .lock-note { display: none !important; } }
+.bl-solution { margin: 1rem 0; } .bl-solution summary { cursor: pointer; font-weight: 600; }
+.challenge-card { border: 1px solid var(--rule); border-radius: 10px; padding: .8rem 1.1rem; margin: 1rem 0; background: #fff; }
+.challenge-card h3 { margin: .2rem 0; }

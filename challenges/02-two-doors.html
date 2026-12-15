@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Challenge 2 · Two doors</title><link rel="stylesheet" href="../assets/style.css"></head>
+<body data-lesson="challenge-02"><main>
+<div class="crumbs"><a href="../index.html">Course home</a> · <a href="index.html">Challenges</a></div>
+<h1>Challenge 2 · Two doors</h1>
+<p class="subtitle">Grant access through the resource's door only, then lock it from the identity's side.</p>
+<div class="meta"><span>≈ 15 min</span><span>Cost: under $0.01 (one tiny S3 object)</span><span class="tag">Lesson 2</span><span class="tag">Lesson 1</span><span class="tag">2.1.6</span></div>
+<p>There's nothing to read. You work from memory, then grade yourself. Allowed: <code>aws &lt;command&gt; help</code>. Not allowed: the lessons or notes.</p>
+<div id="lab"></div>
+<h2>Log it</h2><p>Paste the line into <code>PROGRESS.md</code> and push.</p>
+<div id="summary"></div>
+<div class="pager"><span><a href="01-chain-reaction.html">← Challenge 1</a></span><span><a href="index.html">All challenges</a></span></div>
+</main>
+<script src="../assets/lesson.js"></script>
+<script>
+const lab = BuildLab.mount(document.getElementById('lab'), {
+  id: 'c02', title: 'Two doors',
+  task: `<p>In CloudShell:</p><ol>
+    <li>Create a bucket with one object under <code>docs/</code>.</li>
+    <li>Create role <code>dva-c02</code> that your account can assume, with <strong>no permissions policy at all</strong>.</li>
+    <li>Using <strong>only a bucket policy</strong>, let that role read objects in the bucket.</li>
+    <li>Assume the role. Predict, then test: (a) reading the object, (b) listing the bucket.</li>
+    <li>Without touching the bucket policy, make reads fail <strong>from the role's side</strong>. Test with the same session.</li>
+    <li>Return to your own identity and delete everything.</li></ol>`,
+  items: [
+    { step: 'Bucket with an object under docs/', why: 'You need a real object to test access against.' },
+    { step: 'Role with a trust policy for my account and no permissions policy', why: 'It proves that any access the role gets comes only from the resource\'s side.' },
+    { step: 'Bucket policy: Principal = role ARN, s3:GetObject on bucket/*', why: 'A resource-based policy names its principal. GetObject is object-level, so it needs /*.' },
+    { step: 'Read succeeded with no identity policy', why: 'In the same account, permissions are the union, so a resource-based Allow alone is enough.' },
+    { step: 'Predicted the listing would fail, as an implicit deny', why: 'No policy allows s3:ListBucket on the bucket ARN, so the default deny applies.' },
+    { step: 'Inline identity policy with an explicit Deny on s3:GetObject; the read then failed', why: 'An explicit deny in any policy beats the bucket policy\'s Allow.' },
+    { step: 'Exported all three credential values and unset them afterwards', why: 'Temporary credentials need the session token, and environment variables override your own credentials in the chain.' },
+    { step: 'Deleted the inline policy, role and bucket (with its object)', why: 'Leftover access and storage, and an inline policy has to be removed before its role.' } ],
+  solution: `<pre><code>ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+BUCKET=dva-c02-\${ACCOUNT}-$RANDOM; aws s3 mb s3://$BUCKET
+echo hi &gt; a.txt; aws s3 cp a.txt s3://$BUCKET/docs/a.txt
+cat &gt; trust.json &lt;&lt;EOF
+{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"arn:aws:iam::\${ACCOUNT}:root"},"Action":"sts:AssumeRole"}]}
+EOF
+aws iam create-role --role-name dva-c02 --assume-role-policy-document file://trust.json
+ROLE=arn:aws:iam::\${ACCOUNT}:role/dva-c02
+cat &gt; bp.json &lt;&lt;EOF
+{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"\${ROLE}"},"Action":"s3:GetObject","Resource":"arn:aws:s3:::\${BUCKET}/*"}]}
+EOF
+aws s3api put-bucket-policy --bucket $BUCKET --policy file://bp.json
+sleep 10
+read AK SK ST &lt;&lt;&lt; $(aws sts assume-role --role-arn $ROLE --role-session-name c02 \\
+  --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text)
+export AWS_ACCESS_KEY_ID=$AK AWS_SECRET_ACCESS_KEY=$SK AWS_SESSION_TOKEN=$ST
+aws s3 cp s3://$BUCKET/docs/a.txt -     # works: bucket policy alone (same-account union)
+aws s3 ls s3://$BUCKET                  # AccessDenied: implicit deny, nothing allows ListBucket
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN   # back to admin to change the role
+cat &gt; deny.json &lt;&lt;EOF
+{"Version":"2012-10-17","Statement":[{"Effect":"Deny","Action":"s3:GetObject","Resource":"arn:aws:s3:::\${BUCKET}/*"}]}
+EOF
+aws iam put-role-policy --role-name dva-c02 --policy-name deny-read --policy-document file://deny.json
+sleep 10
+export AWS_ACCESS_KEY_ID=$AK AWS_SECRET_ACCESS_KEY=$SK AWS_SESSION_TOKEN=$ST   # same session as before
+aws s3 cp s3://$BUCKET/docs/a.txt -     # AccessDenied: explicit deny wins
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+aws iam delete-role-policy --role-name dva-c02 --policy-name deny-read
+aws iam delete-role --role-name dva-c02
+aws s3 rb s3://$BUCKET --force
+rm -f a.txt trust.json bp.json deny.json</code></pre>
+<p>Facts: <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html">Policy evaluation: identity + resource policies in one account</a></p>` });
+Summary.mount(document.getElementById('summary'), { lesson: 'C02', lab });
+</script></body></html>

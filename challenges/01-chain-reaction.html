@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Challenge 1 · Chain reaction</title><link rel="stylesheet" href="../assets/style.css"></head>
+<body data-lesson="challenge-01"><main>
+<div class="crumbs"><a href="../index.html">Course home</a> · <a href="index.html">Challenges</a></div>
+<h1>Challenge 1 · Chain reaction</h1>
+<p class="subtitle">Prove the role-chaining limit and the GetCallerIdentity exception in your own account.</p>
+<div class="meta"><span>≈ 15 min</span><span>Cost: free (IAM, STS, CloudShell)</span><span class="tag">Lesson 1</span><span class="tag">Lesson 2</span><span class="tag">2.1.6 · 2.1.7</span></div>
+<p>There's nothing to read. You work from memory, then grade yourself. Allowed: <code>aws &lt;command&gt; help</code>. Not allowed: the lessons or notes.</p>
+<div id="lab"></div>
+<h2>Log it</h2><p>Paste the line into <code>PROGRESS.md</code> and push. Your misses come back in a later spaced review.</p>
+<div id="summary"></div>
+<div class="pager"><span><a href="index.html">← All challenges</a></span><span><a href="02-two-doors.html">Challenge 2 →</a></span></div>
+</main>
+<script src="../assets/lesson.js"></script>
+<script>
+const lab = BuildLab.mount(document.getElementById('lab'), {
+  id: 'c01', title: 'Chain reaction',
+  task: `<p>In CloudShell:</p><ol>
+    <li>Check who you are. Write down <strong>before going further</strong> whether your own identity is an IAM user or already a role session, and how you can tell.</li>
+    <li>Create role <code>dva-c01-target</code>. Your account must be able to assume it, and its <strong>maximum session duration is 2 hours</strong>.</li>
+    <li>Create role <code>dva-c01-hop</code>. Your account must be able to assume it, it may assume <code>dva-c01-target</code>, and it <strong>explicitly denies</strong> <code>sts:GetCallerIdentity</code>.</li>
+    <li>Predict, then test: assume <code>dva-c01-target</code> directly from your own identity, asking for 2 hours.</li>
+    <li>Assume <code>dva-c01-hop</code> and switch your shell to its credentials. Run <code>get-caller-identity</code>. Predict the result first.</li>
+    <li>As <code>hop</code>, assume <code>target</code> asking for 2 hours, then for 1 hour. Predict both results first.</li>
+    <li>Return to your own identity and delete everything.</li></ol>`,
+  items: [
+    { step: 'Identified whether my own identity was an IAM user or a role session (and how)', why: 'If the ARN contains "assumed-role", your console identity (e.g. IAM Identity Center) is already a role, so ANY AssumeRole from it is role chaining.' },
+    { step: 'target: trust policy for my account, max session duration 2 hours', why: 'The role\'s maximum session duration is a ceiling for DurationSeconds. Setting it above 1 hour isolates the chaining limit as the cause of the failure.' },
+    { step: 'hop: trust for my account + Allow sts:AssumeRole on target + Deny sts:GetCallerIdentity', why: 'Same-account role assumption needs either the trust policy to name the caller or the caller\'s policy to allow it, and the explicit deny tests the GetCallerIdentity exception.' },
+    { step: 'Correctly predicted the direct 2-hour assume (succeeds as an IAM user; fails if I am already a role)', why: 'It is only chaining when the caller already holds role credentials.' },
+    { step: 'Exported all three credential values for hop and confirmed GetCallerIdentity still works', why: 'Temporary credentials need the session token. GetCallerIdentity works even under an explicit deny, which was your Lesson 1 Q6 miss.' },
+    { step: 'hop → target: 2 hours failed, 1 hour succeeded', why: 'Role chaining is capped at 1 hour. Asking for more fails rather than being shortened, which was your Lesson 1 Q5 miss.' },
+    { step: 'Unset variables; deleted inline policies, then both roles', why: 'A role with inline policies can\'t be deleted until they\'re removed, and leftover roles are unused access.' } ],
+  solution: `<pre><code>aws sts get-caller-identity          # ARN has :user/ → IAM user · :assumed-role/ → already a role
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+cat &gt; trust.json &lt;&lt;EOF
+{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"arn:aws:iam::\${ACCOUNT}:root"},"Action":"sts:AssumeRole"}]}
+EOF
+aws iam create-role --role-name dva-c01-target --assume-role-policy-document file://trust.json --max-session-duration 7200
+aws iam create-role --role-name dva-c01-hop    --assume-role-policy-document file://trust.json
+cat &gt; hop.json &lt;&lt;EOF
+{"Version":"2012-10-17","Statement":[
+ {"Effect":"Allow","Action":"sts:AssumeRole","Resource":"arn:aws:iam::\${ACCOUNT}:role/dva-c01-target"},
+ {"Effect":"Deny","Action":"sts:GetCallerIdentity","Resource":"*"}]}
+EOF
+aws iam put-role-policy --role-name dva-c01-hop --policy-name hop --policy-document file://hop.json
+sleep 10
+T=arn:aws:iam::\${ACCOUNT}:role/dva-c01-target
+aws sts assume-role --role-arn $T --role-session-name direct --duration-seconds 7200 --query Credentials.Expiration
+read AK SK ST &lt;&lt;&lt; $(aws sts assume-role --role-arn arn:aws:iam::\${ACCOUNT}:role/dva-c01-hop --role-session-name hop \\
+  --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text)
+export AWS_ACCESS_KEY_ID=$AK AWS_SECRET_ACCESS_KEY=$SK AWS_SESSION_TOKEN=$ST
+aws sts get-caller-identity                                                    # works despite the Deny
+aws sts assume-role --role-arn $T --role-session-name chain --duration-seconds 7200   # fails: role chaining limit
+aws sts assume-role --role-arn $T --role-session-name chain --duration-seconds 3600 --query Credentials.Expiration  # works
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+aws iam delete-role-policy --role-name dva-c01-hop --policy-name hop
+aws iam delete-role --role-name dva-c01-hop
+aws iam delete-role --role-name dva-c01-target
+rm -f trust.json hop.json</code></pre>
+<p>Facts: <a href="https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html">AssumeRole (DurationSeconds, role chaining)</a> · <a href="https://docs.aws.amazon.com/STS/latest/APIReference/API_GetCallerIdentity.html">GetCallerIdentity</a></p>` });
+Summary.mount(document.getElementById('summary'), { lesson: 'C01', lab });
+</script></body></html>

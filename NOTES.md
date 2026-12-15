@@ -25,6 +25,15 @@
 - The "Log your results" box writes one line for PROGRESS.md listing every missed checkpoint point, quiz question and lab step. Each logged line becomes a learning record, and those misses open the lesson written two days later.
 - In chat: if the learner rushes or goes quiet, run a short written recall checkpoint on the current section before moving on.
 
+### Hands-on challenges (learner request, 2026-12-15)
+- The learner wants practical, low-reading retention work as a break from reading docs and concepts. Format: `challenges/NN-*.html`, built on the BuildLab component (`hide` not used).
+  - A goal-only task of 10–15 minutes, done in their own account from memory. Allowed: `aws … help`.
+  - Self-graded checklist of steps, each with a "why".
+  - Reference solution shown only after grading, plus a results line to paste into PROGRESS.md.
+- Every challenge interleaves 2 or more earlier lessons and deliberately hits logged misses. Suggested timing: 2 or more days after the lessons it draws on.
+- Misses from challenges (`- C0n done …` lines) feed spaced reviews the same way lesson misses do.
+- Add one new challenge per completed lesson.
+
 ## Retention experiment (does the new method help?)
 - **Baseline:** Lesson 1, old format (read, then quiz). First attempt 4/8 = 50%.
 - **Treatment:** Lesson 2 onward, new format.
@@ -44,3 +53,4 @@
 - Question-writing rule learned from Mock 1: check that the correct option isn't disproportionately the longest one. Mock 1 was 24/54 at first and is 7/54 after the fix. Run that check on every new question bank.
 - 2026-12-14: Lesson 2 written after L1 = 4/8. It opens with 3 retrieval questions on session tokens, role chaining and the GetCallerIdentity exception, and adds an exam-trap callout on reading the question first (L1 Q3 misread). See LR-0002.
 - 2026-12-15: The learner set new lesson-building rules (above). Lesson 2 was rebuilt in the new format and is the first treatment lesson of the retention experiment.
+- 2026-12-15: Added hands-on challenges 1 (role chaining + GetCallerIdentity under deny) and 2 (bucket-policy-only access + identity-side explicit deny).

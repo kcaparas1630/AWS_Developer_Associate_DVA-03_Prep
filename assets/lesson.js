@@ -120,7 +120,7 @@
   }
 
   // ---------- BuildLab ----------
-  // cfg: { id, title, task (HTML string), hide: selector, items: [{ step, why }] }
+  // cfg: { id, title, task (HTML string), hide: selector, items: [{ step, why }], solution?: HTML shown only after grading }
   function mountBuildLab(el, cfg) {
     el.classList.add('buildlab');
     let st = load(cfg.id) || { stage: 'idle' };
@@ -168,6 +168,7 @@
       const miss = cfg.items.map((it, i) => (!st.did[i] || !st.whyOk[i]) ? `<li><strong>${esc(it.step)}</strong>${!st.did[i] ? ' (not done from memory)' : ''}${!st.whyOk[i] ? ' (reason missed)' : ''}<br><span>Why: ${esc(it.why)}</span></li>` : '').join('');
       el.innerHTML = head + `<div class="cp-result ${miss ? 'no' : 'ok'}"><strong>Steps from memory: ${did}/${n} · reasons: ${why}/${n}</strong> · ${st.mins} min</div>` +
         (miss ? `<ul class="cp-missed">${miss}</ul>` : '<p>Everything done from memory, with correct reasons.</p>') +
+        (cfg.solution ? `<details class="bl-solution"><summary>Reference solution (open only after grading)</summary>${cfg.solution}</details>` : '') +
         `<p><button type="button" class="ghost bl-redo">Redo the lab</button></p>`;
       el.querySelector('.bl-redo').onclick = () => { st = { stage: 'idle' }; save(cfg.id, st); render(); };
     }
@@ -188,8 +189,10 @@
       const r = cfg.review && cfg.review.summary();
       if (r) { parts.push(`review ${r.got}/${r.total}`); missed.push(...r.missed); }
       (cfg.checkpoints || []).forEach((h) => { const c = h.summary(); if (c) { parts.push(`${c.label} ${c.got}/${c.total}`); missed.push(...c.missed); } else parts.push('checkpoint not done'); });
-      const q = JSON.parse(localStorage.getItem('dva-quiz:' + cfg.quizKey) || 'null');
-      if (q) { parts.push(`quiz ${q.right}/${q.total}`); (q.missed || []).forEach((m) => missed.push('quiz ' + m)); } else parts.push('quiz not done');
+      if (cfg.quizKey) {
+        const q = JSON.parse(localStorage.getItem('dva-quiz:' + cfg.quizKey) || 'null');
+        if (q) { parts.push(`quiz ${q.right}/${q.total}`); (q.missed || []).forEach((m) => missed.push('quiz ' + m)); } else parts.push('quiz not done');
+      }
       const l = cfg.lab && cfg.lab.summary();
       if (l) { parts.push(`lab steps ${l.did}/${l.n} why ${l.why}/${l.n}`); missed.push(...l.missed); } else if (cfg.lab) parts.push('lab not done');
       const line = `- ${cfg.lesson} done (${new Date().toISOString().slice(0, 10)}), ${parts.join(', ')}, missed: ${missed.length ? missed.join('; ') : 'none'}, notes: `;
