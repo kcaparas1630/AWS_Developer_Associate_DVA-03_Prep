@@ -26,6 +26,14 @@
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
     return (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0');
   };
+  const QUAL_RE = /\b(least operational overhead|least (?:amount of )?(?:development|operational|management|administrative) (?:effort|overhead)|least privilege|fewest (?:changes|steps)|lowest (?:latency|cost)|least expensive|most (?:cost[- ]effective|secure|efficient|operationally efficient|scalable|reliable|resilient|performant)|minimal (?:code changes|effort))\b/i;
+  const qualOf = (q) => q.qualifier || ((q.stem.match(QUAL_RE) || [])[0]) || null;
+  const stemHTML = (q, reveal) => {
+    const t = q.stem, ql = reveal ? qualOf(q) : null;
+    if (!ql) return esc(t);
+    const i = t.toLowerCase().indexOf(ql.toLowerCase());
+    return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark class="qual">' + esc(t.slice(i, i + ql.length)) + '</mark>' + esc(t.slice(i + ql.length));
+  };
   const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
   function mount(root, exam) {
@@ -120,7 +128,8 @@
 
     function feedbackHTML(q, picked) {
       const ok = same(picked, q.answer);
-      return `<div class="q-feedback ${ok ? 'ok' : 'no'}"><strong>${ok ? 'Correct.' : (picked.length ? 'Incorrect.' : 'Not answered.') + ' Correct answer: ' + q.answer.map((i) => L[i]).join(', ')}</strong>${esc(q.explanation)}` +
+      const ql = qualOf(q);
+      return `<div class="q-feedback ${ok ? 'ok' : 'no'}">${ql ? `<div class="qual-note">Qualifier to spot: <mark class="qual">${esc(ql)}</mark></div>` : ''}<strong>${ok ? 'Correct.' : (picked.length ? 'Incorrect.' : 'Not answered.') + ' Correct answer: ' + q.answer.map((i) => L[i]).join(', ')}</strong>${esc(q.explanation)}` +
         `<div style="margin-top:.4rem;color:var(--muted);font-size:.78rem">Domain ${q.domain} · Skill ${esc(q.skill)}${q.ref ? ` · <a href="${esc(q.ref)}" target="_blank" rel="noopener">AWS docs ↗</a>` : ''}</div></div>`;
     }
 
@@ -135,7 +144,7 @@
         <div class="q quiz ${checked ? 'revealed' : ''}">
           <div class="q-head"><span>Question ${i + 1} of ${S.order.length}</span>
             <label class="flag-toggle"><input type="checkbox" id="flag" ${S.flags[id] ? 'checked' : ''}> Flag for review</label></div>
-          <p class="q-stem">${esc(q.stem)}</p>
+          <p class="q-stem">${stemHTML(q, checked)}</p>
           ${multi ? `<div class="q-select">Select ${['', 'ONE', 'TWO', 'THREE', 'FOUR'][q.select]}.</div>` : ''}
           ${optionsHTML(q, picked, checked, checked)}
           ${S.mode === 'practice' && !checked ? `<div class="q-actions"><button type="button" id="check">Check answer</button></div>` : ''}
@@ -230,7 +239,7 @@
       root.querySelector('#list').innerHTML = shown.map(({ id, i }) => {
         const q = byId[id], picked = S.answers[id] || [];
         return `<div class="q revealed" id="r-${i}"><div class="q-head"><span>Question ${i + 1}${S.flags[id] ? ' · flagged' : ''}</span><span>${ok(id) ? '✓' : '✗'}</span></div>
-          <p class="q-stem">${esc(q.stem)}</p>${q.type === 'multi' ? `<div class="q-select">Select ${['', 'ONE', 'TWO', 'THREE'][q.select]}.</div>` : ''}
+          <p class="q-stem">${stemHTML(q, true)}</p>${q.type === 'multi' ? `<div class="q-select">Select ${['', 'ONE', 'TWO', 'THREE'][q.select]}.</div>` : ''}
           ${optionsHTML(q, picked, true, true)}${feedbackHTML(q, picked)}</div>`;
       }).join('') || '<p>No questions match this filter.</p>';
       grid((i) => { const el = document.getElementById('r-' + i); if (el) el.scrollIntoView({ behavior: 'smooth' }); else results('all'); }, true);

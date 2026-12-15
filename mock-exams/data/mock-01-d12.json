@@ -5,7 +5,7 @@
   "skill": "1.1.1",
   "type": "single",
   "select": 1,
-  "stem": "An e-commerce web tier sends each new order to an order-fulfillment service through a synchronous HTTP call. During flash sales the fulfillment service slows down, the calls time out, and some orders are lost. Fulfillment can complete several minutes after checkout. Which change decouples the components and prevents lost orders with the LEAST operational overhead?",
+  "stem": "An e-commerce web tier sends each new order to an order-fulfillment service through a synchronous HTTP call. During flash sales the fulfillment service slows down, the calls time out, and some orders are lost. Fulfillment can complete several minutes after checkout. Which change decouples the components and prevents lost orders with the least operational overhead?",
   "options": [
    "Place an Application Load Balancer in front of the fulfillment service and add targets during sales events.",
    "Raise the HTTP client timeout in the web tier and retry every failed call up to ten times in a loop.",
@@ -22,7 +22,8 @@
    "Correct: a managed SQS queue durably buffers orders so the producer no longer depends on the consumer being available or fast.",
    "Incorrect: an in-memory cache is not a durable message buffer and gives no delivery, visibility timeout, or retry semantics."
   ],
-  "ref": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html"
+  "ref": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html",
+  "qualifier": "least operational overhead"
  },
  {
   "id": "m1-d1-02",
@@ -55,7 +56,7 @@
   "skill": "1.1.4",
   "type": "single",
   "select": 1,
-  "stem": "A company exposes a REST API in Amazon API Gateway that uses a Lambda proxy integration. Many clients send POST requests whose JSON bodies are missing required fields, and the Lambda function spends time and money rejecting them. The developer wants API Gateway to reject these requests before the function is invoked. Which solution requires the LEAST effort?",
+  "stem": "A company exposes a REST API in Amazon API Gateway that uses a Lambda proxy integration. Many clients send POST requests whose JSON bodies are missing required fields, and the Lambda function spends time and money rejecting them. The developer wants API Gateway to reject these requests before the function is invoked. Which solution requires the least effort?",
   "options": [
    "Add a mapping template to the integration response that strips invalid fields from the body.",
    "Define a model with a JSON schema for the body and enable a request validator on the method.",
@@ -72,7 +73,8 @@
    "Incorrect: rate-based rules limit request volume per client; they do not check JSON body structure.",
    "Incorrect: a Lambda authorizer adds another function to maintain and is meant for authorization, not schema validation."
   ],
-  "ref": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-method-request-validation.html"
+  "ref": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-method-request-validation.html",
+  "qualifier": "least effort"
  },
  {
   "id": "m1-d1-04",
@@ -592,7 +594,7 @@
   "skill": "2.1.4",
   "type": "single",
   "select": 1,
-  "stem": "A Lambda function generates S3 presigned URLs for downloads by using the credentials of its execution role, and sets the expiration to 7 days. Users report that the links stop working after a few hours. What is the MOST likely cause?",
+  "stem": "A Lambda function generates S3 presigned URLs for downloads by using the credentials of its execution role, and sets the expiration to 7 days. Users report that the links stop working after a few hours. What is the most likely cause?",
   "options": [
    "The URLs were signed with temporary role credentials, and they expire when those credentials expire.",
    "Amazon S3 limits every presigned URL to a maximum lifetime of 12 hours, whatever value is requested.",
@@ -609,7 +611,8 @@
    "Incorrect: encryption settings do not shorten the lifetime of presigned URLs.",
    "Incorrect: presigned URLs can be used many times until they expire."
   ],
-  "ref": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html"
+  "ref": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html",
+  "qualifier": "most likely cause"
  },
  {
   "id": "m1-d2-05",

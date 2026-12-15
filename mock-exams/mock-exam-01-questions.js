@@ -11,7 +11,7 @@ window.MOCK_EXAM = {
    "skill": "1.1.1",
    "type": "single",
    "select": 1,
-   "stem": "An e-commerce web tier sends each new order to an order-fulfillment service through a synchronous HTTP call. During flash sales the fulfillment service slows down, the calls time out, and some orders are lost. Fulfillment can complete several minutes after checkout. Which change decouples the components and prevents lost orders with the LEAST operational overhead?",
+   "stem": "An e-commerce web tier sends each new order to an order-fulfillment service through a synchronous HTTP call. During flash sales the fulfillment service slows down, the calls time out, and some orders are lost. Fulfillment can complete several minutes after checkout. Which change decouples the components and prevents lost orders with the least operational overhead?",
    "options": [
     "Place an Application Load Balancer in front of the fulfillment service and add targets during sales events.",
     "Raise the HTTP client timeout in the web tier and retry every failed call up to ten times in a loop.",
@@ -28,7 +28,8 @@ window.MOCK_EXAM = {
     "Correct: a managed SQS queue durably buffers orders so the producer no longer depends on the consumer being available or fast.",
     "Incorrect: an in-memory cache is not a durable message buffer and gives no delivery, visibility timeout, or retry semantics."
    ],
-   "ref": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html"
+   "ref": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html",
+   "qualifier": "least operational overhead"
   },
   {
    "id": "m1-d1-02",
@@ -61,7 +62,7 @@ window.MOCK_EXAM = {
    "skill": "1.1.4",
    "type": "single",
    "select": 1,
-   "stem": "A company exposes a REST API in Amazon API Gateway that uses a Lambda proxy integration. Many clients send POST requests whose JSON bodies are missing required fields, and the Lambda function spends time and money rejecting them. The developer wants API Gateway to reject these requests before the function is invoked. Which solution requires the LEAST effort?",
+   "stem": "A company exposes a REST API in Amazon API Gateway that uses a Lambda proxy integration. Many clients send POST requests whose JSON bodies are missing required fields, and the Lambda function spends time and money rejecting them. The developer wants API Gateway to reject these requests before the function is invoked. Which solution requires the least effort?",
    "options": [
     "Add a mapping template to the integration response that strips invalid fields from the body.",
     "Define a model with a JSON schema for the body and enable a request validator on the method.",
@@ -78,7 +79,8 @@ window.MOCK_EXAM = {
     "Incorrect: rate-based rules limit request volume per client; they do not check JSON body structure.",
     "Incorrect: a Lambda authorizer adds another function to maintain and is meant for authorization, not schema validation."
    ],
-   "ref": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-method-request-validation.html"
+   "ref": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-method-request-validation.html",
+   "qualifier": "least effort"
   },
   {
    "id": "m1-d1-04",
@@ -598,7 +600,7 @@ window.MOCK_EXAM = {
    "skill": "2.1.4",
    "type": "single",
    "select": 1,
-   "stem": "A Lambda function generates S3 presigned URLs for downloads by using the credentials of its execution role, and sets the expiration to 7 days. Users report that the links stop working after a few hours. What is the MOST likely cause?",
+   "stem": "A Lambda function generates S3 presigned URLs for downloads by using the credentials of its execution role, and sets the expiration to 7 days. Users report that the links stop working after a few hours. What is the most likely cause?",
    "options": [
     "The URLs were signed with temporary role credentials, and they expire when those credentials expire.",
     "Amazon S3 limits every presigned URL to a maximum lifetime of 12 hours, whatever value is requested.",
@@ -615,7 +617,8 @@ window.MOCK_EXAM = {
     "Incorrect: encryption settings do not shorten the lifetime of presigned URLs.",
     "Incorrect: presigned URLs can be used many times until they expire."
    ],
-   "ref": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html"
+   "ref": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html",
+   "qualifier": "most likely cause"
   },
   {
    "id": "m1-d2-05",
@@ -957,7 +960,7 @@ window.MOCK_EXAM = {
    "skill": "3.1.2",
    "type": "single",
    "select": 1,
-   "stem": "A team builds container images in AWS CodeBuild and pushes them to a private Amazon ECR repository with semantic version tags such as v2.3.1. Last week an Amazon ECS service picked up untested code because a developer pushed a local build that reused an existing release tag and silently replaced the image behind it. The team wants a release tag to always refer to the same image. Which action meets this requirement with the LEAST effort?",
+   "stem": "A team builds container images in AWS CodeBuild and pushes them to a private Amazon ECR repository with semantic version tags such as v2.3.1. Last week an Amazon ECS service picked up untested code because a developer pushed a local build that reused an existing release tag and silently replaced the image behind it. The team wants a release tag to always refer to the same image. Which action meets this requirement with the least effort?",
    "options": [
     "Add an ECR lifecycle policy that expires any image whose tag matches the release prefix after one day.",
     "Turn on tag immutability for the repository so that any push that reuses an existing tag is rejected.",
@@ -974,7 +977,8 @@ window.MOCK_EXAM = {
     "Incorrect: image scanning looks for software vulnerabilities. It does not detect or block tag overwrites.",
     "Incorrect: replication copies each push to the other Region, including the push that overwrote the tag, so the overwrite is not prevented."
    ],
-   "ref": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-tag-mutability.html"
+   "ref": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-tag-mutability.html",
+   "qualifier": "least effort"
   },
   {
    "id": "m1-d3-02",
@@ -982,7 +986,7 @@ window.MOCK_EXAM = {
    "skill": "3.1.2",
    "type": "single",
    "select": 1,
-   "stem": "A company's private Amazon ECR repository holds thousands of images. Most are untagged images left behind by CI builds, and storage costs keep rising. The team wants untagged images removed automatically 7 days after they are pushed, and wants only the 20 most recent images tagged with the prefix \"prod\" to be kept. Which solution requires the LEAST operational overhead?",
+   "stem": "A company's private Amazon ECR repository holds thousands of images. Most are untagged images left behind by CI builds, and storage costs keep rising. The team wants untagged images removed automatically 7 days after they are pushed, and wants only the 20 most recent images tagged with the prefix \"prod\" to be kept. Which solution requires the least operational overhead?",
    "options": [
     "Schedule an Amazon EventBridge rule that invokes a Lambda function to call BatchDeleteImage on matching images.",
     "Turn on tag immutability and change the CI build to delete the previous image right after each new push.",
@@ -999,7 +1003,8 @@ window.MOCK_EXAM = {
     "Incorrect: ECR does not give customers access to a bucket that stores repository layers, so you cannot attach S3 Lifecycle rules.",
     "Correct: an ECR lifecycle policy expresses both the age rule for untagged images and the count rule for prod images, and ECR applies them automatically."
    ],
-   "ref": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/lifecycle_policy_examples.html"
+   "ref": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/lifecycle_policy_examples.html",
+   "qualifier": "least operational overhead"
   },
   {
    "id": "m1-d3-03",
@@ -1210,7 +1215,7 @@ window.MOCK_EXAM = {
    "skill": "3.3.5",
    "type": "single",
    "select": 1,
-   "stem": "An AWS CodePipeline pipeline has Source, Build, DeployToStaging, and DeployToProd stages. The release manager must review the staging environment and explicitly approve each release before it is deployed to production. The release manager also wants an email whenever an approval is waiting. What is the MOST efficient way to meet these requirements?",
+   "stem": "An AWS CodePipeline pipeline has Source, Build, DeployToStaging, and DeployToProd stages. The release manager must review the staging environment and explicitly approve each release before it is deployed to production. The release manager also wants an email whenever an approval is waiting. What is the most efficient way to meet these requirements?",
    "options": [
     "Add a CodeBuild action to DeployToProd that polls an S3 bucket until the manager uploads an approval file.",
     "Disable the transition into DeployToProd and have the release manager re-enable it after reviewing staging.",
@@ -1227,7 +1232,8 @@ window.MOCK_EXAM = {
     "Incorrect: stopping the execution ends the release, and there is no built-in way to approve it and continue.",
     "Correct: a manual approval action with an SNS notification gates production and emails the approver."
    ],
-   "ref": "https://docs.aws.amazon.com/codepipeline/latest/userguide/approvals.html"
+   "ref": "https://docs.aws.amazon.com/codepipeline/latest/userguide/approvals.html",
+   "qualifier": "most efficient"
   },
   {
    "id": "m1-d3-12",
@@ -1391,7 +1397,7 @@ window.MOCK_EXAM = {
    "skill": "4.1.1",
    "type": "single",
    "select": 1,
-   "stem": "A batch application invokes a Lambda function synchronously through the AWS SDK. During peak hours, some calls fail with TooManyRequestsException. In CloudWatch, the function's Throttles metric rises while ConcurrentExecutions levels off at exactly 50, the reserved concurrency set on the function. The account has plenty of unreserved concurrency, and the Duration and Errors metrics look normal. Which action MOST directly resolves the failures?",
+   "stem": "A batch application invokes a Lambda function synchronously through the AWS SDK. During peak hours, some calls fail with TooManyRequestsException. In CloudWatch, the function's Throttles metric rises while ConcurrentExecutions levels off at exactly 50, the reserved concurrency set on the function. The account has plenty of unreserved concurrency, and the Duration and Errors metrics look normal. Which action most directly resolves the failures?",
    "options": [
     "Increase the function's memory so that each invocation finishes sooner and frees its slot faster.",
     "Increase the function's timeout so that throttled invocations wait longer before they fail.",
@@ -1408,7 +1414,8 @@ window.MOCK_EXAM = {
     "Incorrect: provisioned concurrency cannot exceed the function's reserved concurrency, so it cannot raise the cap of 50.",
     "Correct: raising the reserved concurrency lifts the per-function cap that is causing the throttles."
    ],
-   "ref": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html"
+   "ref": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html",
+   "qualifier": "most directly"
   },
   {
    "id": "m1-d4-05",
@@ -1416,7 +1423,7 @@ window.MOCK_EXAM = {
    "skill": "4.2.2",
    "type": "single",
    "select": 1,
-   "stem": "A developer wants a Lambda function to publish a custom CloudWatch metric named OrderValue, with Region and SalesChannel dimensions, on every invocation. The function is latency-sensitive, so the developer does not want to add synchronous calls to the CloudWatch API, and the individual order values must stay queryable in the logs. What is the MOST efficient way to emit the metric?",
+   "stem": "A developer wants a Lambda function to publish a custom CloudWatch metric named OrderValue, with Region and SalesChannel dimensions, on every invocation. The function is latency-sensitive, so the developer does not want to add synchronous calls to the CloudWatch API, and the individual order values must stay queryable in the logs. What is the most efficient way to emit the metric?",
    "options": [
     "Call the PutMetricData API at the end of each invocation with the OrderValue data point.",
     "Write each value to the logs in CloudWatch Embedded Metric Format with the dimensions.",
@@ -1433,7 +1440,8 @@ window.MOCK_EXAM = {
     "Incorrect: counting matching lines records how many there are, not the order amounts, so the OrderValue values are lost.",
     "Incorrect: Lambda Insights collects system-level metrics such as memory and CPU. It does not collect business values defined by the application."
    ],
-   "ref": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Embedded_Metric_Format.html"
+   "ref": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Embedded_Metric_Format.html",
+   "qualifier": "most efficient"
   },
   {
    "id": "m1-d4-06",
@@ -1625,7 +1633,7 @@ window.MOCK_EXAM = {
    "skill": "4.3.4",
    "type": "single",
    "select": 1,
-   "stem": "An application uses an Amazon ElastiCache cluster in front of an Amazon RDS for PostgreSQL database and caches product items with a lazy-loading strategy. Users report that product prices sometimes look outdated long after they are changed in the database, because the old items stay in the cache. Product data is read far more often than it is written. Which change will MOST effectively keep cached prices current?",
+   "stem": "An application uses an Amazon ElastiCache cluster in front of an Amazon RDS for PostgreSQL database and caches product items with a lazy-loading strategy. Users report that product prices sometimes look outdated long after they are changed in the database, because the old items stay in the cache. Product data is read far more often than it is written. Which change will most effectively keep cached prices current?",
    "options": [
     "Replace ElastiCache with Amazon DynamoDB Accelerator (DAX) placed in front of the RDS database.",
     "Move to larger ElastiCache nodes so that more product items fit in the cache at the same time.",
@@ -1642,7 +1650,8 @@ window.MOCK_EXAM = {
     "Correct: write-through keeps cached items in step with writes, and a TTL limits how long any stale data can survive.",
     "Incorrect: without a TTL, stale items stay in the cache longer, which makes the problem worse."
    ],
-   "ref": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+   "ref": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+   "qualifier": "most effectively"
   },
   {
    "id": "m1-d4-14",

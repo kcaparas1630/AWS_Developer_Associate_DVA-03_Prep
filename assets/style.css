@@ -137,3 +137,40 @@ button:disabled { opacity: .4; cursor: default; }
   .q .why, .q-feedback { display: block !important; }
   a { color: inherit; } pre { white-space: pre-wrap; }
 }
+
+/* ---------- Retention format (assets/lesson.js) ---------- */
+.lsec { margin-top: 3rem; }
+.lsec > h2 { margin-top: 0; }
+.answers { font-family: var(--sans); font-size: .88rem; background: #fff; border: 1px dashed var(--rule); border-radius: 8px; padding: .7rem 1rem; margin: .4rem 0 1.2rem; }
+.answers strong { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: .2rem; }
+.answers ol { margin: 0; padding-left: 1.2rem; }
+.recall-hidden { display: none !important; }
+.locked > :not(.lock-note) { display: none !important; }
+.lock-note { display: none; }
+.locked > .lock-note { display: block; font-family: var(--sans); font-size: .85rem; color: var(--muted); border: 1px dashed var(--rule); border-radius: 8px; padding: 1rem; text-align: center; margin: 2rem 0; }
+.checkpoint, .buildlab { font-family: var(--sans); font-size: .9rem; border: 2px solid var(--ink); border-radius: 10px; padding: 1rem 1.2rem; margin: 2rem 0; background: #fff; }
+.buildlab { border-color: var(--accent); }
+.cp-head h3 { margin: .1rem 0 .5rem; font-family: var(--serif); font-size: 1.15rem; font-weight: 400; }
+.cp-kicker { font-size: .68rem; text-transform: uppercase; letter-spacing: .1em; color: var(--accent); font-weight: 700; }
+.cp-lead { color: var(--muted); }
+.cp-rush { background: #fff6dd; border-left: 3px solid var(--flag); padding: .5rem .8rem; border-radius: 0 6px 6px 0; }
+.cp-q { margin: .9rem 0; }
+.cp-q label { display: block; margin-bottom: .3rem; }
+.cp-q textarea, .why-prompt textarea, .sum-out { width: 100%; font: inherit; font-size: .88rem; padding: .5rem .6rem; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); }
+.cp-q.graded { border-top: 1px solid var(--rule); padding-top: .8rem; }
+.cp-yours, .cp-model, .why-model { padding: .5rem .7rem; border-radius: 6px; margin: .35rem 0; }
+.cp-yours { background: var(--panel); }
+.cp-model, .why-model { background: var(--ok-bg); }
+.cp-yours span, .cp-model span, .why-model span { display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.cp-points label { display: block; margin: .25rem 0; cursor: pointer; }
+.cp-result { padding: .7rem .9rem; border-radius: 6px; margin: .6rem 0; }
+.cp-result.ok { background: var(--ok-bg); } .cp-result.no { background: var(--bad-bg); }
+.cp-missed li { margin: .4rem 0; } .cp-missed span { color: var(--muted); font-size: .85rem; }
+.cp-hint { color: var(--bad); font-size: .82rem; }
+.why-prompt { font-family: var(--sans); font-size: .82rem; background: var(--panel); border-radius: 6px; padding: .5rem .7rem; margin: .5rem 0 0; }
+.why-prompt label { color: var(--muted); display: block; margin-bottom: .2rem; }
+.why-prompt button { margin-top: .3rem; font-size: .75rem; padding: .25rem .6rem; }
+.bl-task { background: var(--panel); border-radius: 8px; padding: .6rem 1rem; }
+mark.qual { background: #ffe58a; padding: 0 .15em; border-radius: 2px; }
+.qual-note { margin-top: .5rem; font-size: .82rem; }
+@media print { .recall-hidden, .locked > * { display: block !important; } .lock-note { display: none !important; } }

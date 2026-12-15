@@ -8,7 +8,8 @@
  *
  * Question shape (same as mock exams):
  *   { id, skill, type: 'single'|'multi', select: 1|2|3, stem, options: [..],
- *     answer: [zeroBasedIdx..], explanation, why: [perOption..], ref }
+ *     answer: [zeroBasedIdx..], explanation, why: [perOption..], ref,
+ *     qualifier?: 'least operational overhead' }  // exact substring of stem; highlighted only after answering
  */
 (function () {
   const L = 'ABCDEFGH';
@@ -64,6 +65,15 @@
       fb.className = 'q-feedback ' + (ok ? 'ok' : 'no');
       fb.innerHTML = `<strong>${ok ? 'Correct.' : 'Not quite. Correct answer: ' + q.answer.map((i) => L[i]).join(', ')}</strong>` +
         esc(q.explanation) + (q.ref ? ` <a href="${esc(q.ref)}" target="_blank" rel="noopener">AWS docs ↗</a>` : '');
+      if (q.qualifier) { // highlight the qualifier only now, during review
+        const stem = el.querySelector('.q-stem');
+        const i = stem.textContent.toLowerCase().indexOf(q.qualifier.toLowerCase());
+        if (i >= 0) {
+          const t = stem.textContent;
+          stem.innerHTML = esc(t.slice(0, i)) + '<mark class="qual">' + esc(t.slice(i, i + q.qualifier.length)) + '</mark>' + esc(t.slice(i + q.qualifier.length));
+        }
+        fb.innerHTML += `<div class="qual-note">Qualifier to spot: <mark class="qual">${esc(q.qualifier)}</mark>. It is what separates the best answer from answers that merely work.</div>`;
+      }
       el.classList.add('revealed');
       btn.remove();
       onAnswer(q.id, ok);
@@ -86,7 +96,8 @@
       const right = ids.filter((id) => results[id]).length;
       const pct = Math.round((right / questions.length) * 100);
       const prev = JSON.parse(localStorage.getItem(key) || 'null');
-      if (questions === opts._all) localStorage.setItem(key, JSON.stringify({ right, total: questions.length, pct, at: new Date().toISOString(), best: Math.max(pct, prev ? prev.best || prev.pct : 0) }));
+      if (questions === opts._all) localStorage.setItem(key, JSON.stringify({ right, total: questions.length, pct, at: new Date().toISOString(), best: Math.max(pct, prev ? prev.best || prev.pct : 0),
+        missed: questions.map((q, i) => (results[q.id] ? null : `Q${i + 1} (${q.skill || q.id})`)).filter(Boolean) }));
       const wrong = questions.filter((q) => !results[q.id]);
       score.hidden = false;
       score.innerHTML = `<strong>${right} / ${questions.length} (${pct}%)</strong> — ` +
