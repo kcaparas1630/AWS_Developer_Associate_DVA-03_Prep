@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 2a · Policy shape and evaluation logic</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-lesson="0002a" data-label="L2a">
+<main>
+<div class="crumbs"><a href="../index.html">Course home</a> · <a href="../reference/roadmap.html">Roadmap</a> · Week 1 · Lesson 2a of 23</div>
+<h1>Policy shape and evaluation logic</h1>
+<p class="subtitle">Allow or deny? AWS decides with one fixed algorithm. Learn it once and most IAM exam questions take a few seconds.</p>
+<div class="meta">
+  <span>Domain 2 · Security (26%)</span>
+  <span class="tag">2.1.2 Implement access control</span>
+  <span class="tag">2.1.6 Define permissions for principals and resources</span>
+  <span>≈ 35 min</span>
+</div>
+
+<div class="callout win">
+  <p>Given an identity policy, a resource policy and maybe a boundary, you can say <strong>allowed or denied, and why</strong>, without guessing.</p>
+</div>
+
+<div class="callout">
+  <p><strong>How this lesson works.</strong> 30–40 minutes. Do today's <a href="../review.html">spaced review</a> first. Each section lists the questions it answers and ends with a <strong>closed-book checkpoint</strong>: hide or scroll away from the section yourself, write your answers from memory, then tick only the key points you really stated. Every missed question goes into <code>misses.md</code> as one line and comes back in the spaced review two days later.</p>
+</div>
+
+<section class="lsec" id="s1">
+  <h2>1 · The shape of a policy</h2>
+  <div class="answers"><strong>This section answers</strong><ol>
+    <li>Which four elements make up a policy statement, and what does each one decide?</li>
+    <li>How do you tell a resource-based policy from an identity-based one? Give two examples.</li>
+    <li>Which policy types can only restrict permissions and never grant them?</li>
+  </ol></div>
+  <div id="s1-body">
+  <p>A policy is JSON. Each statement answers four questions:<a class="cite" href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements.html">[elements]</a></p>
+<pre><code>{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect":   "Allow",                          // allow or deny?
+    "Action":   ["s3:GetObject"],                 // which API calls?
+    "Resource": "arn:aws:s3:::reports-bucket/*",  // on what?
+    "Condition": { "Bool": { "aws:MultiFactorAuthPresent": "true" } }  // only when? (optional)
+  }]
+}</code></pre>
+  <p>Where the policy is attached decides its type:</p>
+  <table>
+    <tr><th>Type</th><th>Attached to</th><th>Has <code>Principal</code>?</th><th>Example</th></tr>
+    <tr><td><strong>Identity-based</strong></td><td>A user, group or role</td><td>No. The principal is whoever it's attached to.</td><td>Lambda execution role policy</td></tr>
+    <tr><td><strong>Resource-based</strong></td><td>The resource itself</td><td><strong>Yes</strong>, it names who is allowed</td><td>S3 bucket policy, Lambda function policy, role trust policy, KMS key policy, SQS queue policy</td></tr>
+    <tr><td>Permissions boundary</td><td>A user or role</td><td>No</td><td>Caps the <em>maximum</em> permissions. Never grants.</td></tr>
+    <tr><td>Session policy</td><td>Passed when calling AssumeRole</td><td>No</td><td>Narrows one session. Never grants.</td></tr>
+    <tr><td>SCP</td><td>An AWS Organizations account or OU</td><td>No</td><td>Caps a whole account. Never grants.</td></tr>
+  </table>
+  <p>Recognise a resource-based policy by its <code>Principal</code> element. The role trust policy from Lesson 1 was one. Boundaries, session policies and SCPs only <em>filter</em>, so they are never the answer to "what grants access?"<a class="cite" href="https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html">[boundaries]</a></p>
+  </div>
+  <div id="cp1"></div>
+</section>
+
+<section class="lsec" id="s2">
+  <h2>2 · How AWS decides: the evaluation algorithm</h2>
+  <div class="answers"><strong>This section answers</strong><ol>
+    <li>In what order does AWS apply its rules to reach allow or deny?</li>
+    <li>When is one Allow enough, and when do you need an Allow on both sides?</li>
+    <li>A role has AdministratorAccess and a boundary that allows only S3. Can it invoke a Lambda function, and why?</li>
+  </ol></div>
+  <div id="s2-body">
+  <p>For a request inside one account, AWS applies these rules in this order:<a class="cite" href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html">[deny/allow]</a></p>
+  <ol class="chain">
+    <li><strong>Start at deny.</strong> Everything is denied by default. This is an <em>implicit deny</em>.</li>
+    <li class="hl"><strong>Any matching explicit <code>Deny</code> wins.</strong> It doesn't matter which policy holds it or how many Allows exist.</li>
+    <li>Otherwise you need an <strong>Allow</strong> from the identity-based policy <em>or</em> the resource-based policy. In the same account, either one is enough.<a class="cite" href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html">[same account]</a></li>
+    <li>Any boundary, session policy or SCP that applies must <em>also</em> allow the action.</li>
+  </ol>
+  <p>In one line: <strong>an explicit deny beats an allow, and an allow beats the default deny.</strong></p>
+  <table>
+    <tr><th></th><th>Identity policy needed?</th><th>Resource policy needed?</th></tr>
+    <tr><td>Same account</td><td colspan="2">Either one is enough. Permissions are the <strong>union</strong> of the two.</td></tr>
+    <tr><td>Cross-account</td><td><strong>Yes</strong>, in the caller's account</td><td><strong>Yes</strong>, naming the caller</td></tr>
+  </table>
+  <p>Cross-account access needs both sides: the resource owner must name the outside principal, and the caller's own account must still allow the call.<a class="cite" href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html">[cross-account]</a> With a boundary, effective permissions are the <strong>intersection</strong> of the identity policy and the boundary. AdministratorAccess with an S3-only boundary can do <em>only</em> S3.<a class="cite" href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html#policy-eval-basics-id-bound">[intersection]</a></p>
+  </div>
+  <div id="cp2"></div>
+</section>
+
+<section class="lsec" id="s3">
+  <h2>3 · Quiz</h2>
+  <p>Six exam-style questions. Some contain a qualifier, a phrase that decides which working answer is the <em>best</em> one. It is not highlighted, so finding it is part of the test. After you answer, it is highlighted. Aim for 80%+. After your <strong>first attempt</strong>, copy the lines it gives you into <code>misses.md</code>.</p>
+  <div id="quiz"></div>
+</section>
+
+<section class="lsec">
+  <h2>When you finish</h2>
+  <ol>
+    <li>Add the missed-question lines from the checkpoints and the quiz to <code>misses.md</code> under <em>Misses</em>.</li>
+    <li>Add <code>- YYYY-MM-DD | L2a</code> under <em>Done</em> in <code>misses.md</code>, even with zero misses. Then commit and push.</li>
+    <li>Your next study session starts with <a href="../challenges/01-chain-reaction.html">Challenge 1</a> and <a href="../challenges/02-two-doors.html">Challenge 2</a>, not a new lesson.</li>
+  </ol>
+
+  <h2>Primary source</h2>
+  <p>Read <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html">How AWS enforcement code logic evaluates requests</a> (≈15 min, including the flowchart), then <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html">Cross-account policy evaluation logic</a> (5 min). Optional, outside the 35 minutes.</p>
+  <div class="callout ask"><p>Anything still unclear? Ask Claude. If you notice yourself skimming, say so: Claude will run a short written checkpoint before moving on.</p></div>
+</section>
+
+<div class="pager">
+  <span><a href="0001-how-code-gets-aws-credentials.html">← Lesson 1 · Credentials</a></span>
+  <span><a href="../reference/glossary.html">Glossary</a></span>
+  <span><a href="../challenges/01-chain-reaction.html">Next session: Challenges 1 and 2 →</a></span>
+</div>
+</main>
+
+<script src="../assets/quiz.js"></script>
+<script src="../assets/lesson.js"></script>
+<script>
+Checkpoint.mount(document.getElementById('cp1'), {
+  id: 'cp1', title: 'The shape of a policy', hide: '#s1-body',
+  questions: [
+    { q: 'Which four elements make up a policy statement, and what does each one decide?',
+      model: 'Effect (allow or deny), Action (which API calls), Resource (which resources, by ARN), Condition (when it applies; optional).',
+      points: [ { p: 'Effect: allow or deny', why: 'Without Effect, a statement can\'t be read as a grant or a block.' },
+                { p: 'Action: which API calls', why: 'Exam questions often hinge on the exact action name, e.g. s3:ListBucket.' },
+                { p: 'Resource: which ARNs', why: 'A wrong ARN (bucket vs object) is a frequent exam trap.' },
+                { p: 'Condition: when it applies (optional)', why: 'Conditions are how MFA, IP or HTTPS requirements are enforced.' } ] },
+    { q: 'How do you tell a resource-based policy from an identity-based one? Give two examples of resource-based policies.',
+      model: 'A resource-based policy is attached to the resource and has a Principal element naming who is allowed. Examples: S3 bucket policy, Lambda function policy, role trust policy, KMS key policy, SQS queue policy.',
+      points: [ { p: 'Resource-based has a Principal element', why: 'This is the quickest test when a question shows policy JSON.' },
+                { p: 'Two correct examples (bucket, function, trust, key, queue policy)', why: 'The exam expects you to know which services have resource policies.' } ] },
+    { q: 'Which policy types can only restrict permissions and never grant them?',
+      model: 'Permissions boundaries, session policies, and SCPs.',
+      points: [ { p: 'Permissions boundary', why: 'It is often a distractor in "how do you grant access" questions.' },
+                { p: 'Session policy', why: 'It can only narrow an assumed-role session.' },
+                { p: 'SCP', why: 'It limits whole accounts in an organization.' } ] } ] });
+
+Checkpoint.mount(document.getElementById('cp2'), {
+  id: 'cp2', title: 'The evaluation algorithm', hide: '#s2-body',
+  questions: [
+    { q: 'In what order does AWS apply its rules to reach allow or deny?',
+      model: '1) Everything starts as an implicit deny. 2) Any matching explicit Deny wins. 3) Otherwise an Allow is needed (identity or resource policy). 4) Any boundary, session policy or SCP must also allow it.',
+      points: [ { p: 'Default is implicit deny', why: 'With no matching statement, the answer is deny.' },
+                { p: 'Explicit Deny always wins', why: 'It is the deciding rule in most IAM exam questions.' },
+                { p: 'An Allow is required to reach allow', why: 'A request is never allowed by default.' },
+                { p: 'Filters (boundary, session policy, SCP) must also allow', why: 'Otherwise you misjudge AdministratorAccess-plus-boundary questions.' } ] },
+    { q: 'When is one Allow enough, and when do you need an Allow on both sides?',
+      model: 'In the same account, an Allow in either the identity-based or the resource-based policy is enough (union). Cross-account needs both: an identity policy in the caller\'s account and a resource policy that names the caller.',
+      points: [ { p: 'Same account: either policy is enough (union)', why: 'A bucket policy alone can grant a same-account role access.' },
+                { p: 'Cross-account: both identity and resource policy needed', why: 'This is the fix for "the bucket policy allows it but it still fails".' } ] },
+    { q: 'A role has AdministratorAccess and a boundary that allows only S3. Can it invoke a Lambda function? Why?',
+      model: 'No. Effective permissions are the intersection of the identity policy and the boundary, and Lambda is outside the boundary.',
+      points: [ { p: 'No, it is denied', why: 'AdministratorAccess doesn\'t override a boundary.' },
+                { p: 'Because effective permissions are the intersection', why: 'Saying "intersection" is the reasoning the exam is testing.' } ] } ] });
+
+Quiz.mount(document.getElementById('quiz'), [
+  { id: 'l2a-q1', skill: '2.1.6', type: 'single', select: 1,
+    stem: 'In one AWS account, an IAM role has no identity-based policy that mentions S3. A bucket policy in the same account allows s3:GetObject for that role\'s ARN. The role calls GetObject. What is the result?',
+    options: ['Denied, because the role has no identity policy for S3', 'Denied, because both policy types must allow the access', 'Allowed, because the bucket policy grants the role access', 'Allowed, because roles have implicit access in their account'],
+    answer: [2],
+    explanation: 'Within one account, permissions are the union of identity-based and resource-based policies, so the bucket policy\'s Allow is enough. Both sides are only required for cross-account access.',
+    why: ['A resource-based allow is enough in the same account.', 'That rule applies to cross-account requests.', 'Correct: same-account access is the union of both policy types.', 'There is no implicit access. The default is deny.'],
+    ref: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html' },
+  { id: 'l2a-q2', skill: '2.1.6', type: 'single', select: 1,
+    stem: 'A role\'s identity-based policy allows s3:* on a bucket. The bucket policy explicitly denies s3:DeleteObject for that role. The role calls DeleteObject on an object in the bucket. What happens?',
+    options: ['Allowed, because the identity policy grants s3:* access', 'Denied, because an explicit deny overrides any allow', 'Allowed, because identity policies are evaluated first', 'Denied, because bucket policies outrank identity policies'],
+    answer: [1],
+    explanation: 'Any matching explicit Deny ends the evaluation with a deny, whichever policy type holds it. The order in which policy types are evaluated doesn\'t matter.',
+    why: ['An allow never overrides an explicit deny.', 'Correct: explicit deny wins.', 'Evaluation order doesn\'t let an allow beat a deny.', 'The result is right but the reason is wrong: no policy type outranks another, the deny wins.'],
+    ref: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html' },
+  { id: 'l2a-q3', skill: '2.1.6', type: 'single', select: 1,
+    stem: 'A developer reviews four policy documents in an account. Which of them is a resource-based policy?',
+    options: ['A policy on a Lambda execution role that allows dynamodb:PutItem', 'A permissions boundary on a role that allows only s3:* actions', 'A session policy passed in an AssumeRole call to narrow access', 'A role trust policy whose Principal names another AWS account'],
+    answer: [3],
+    explanation: 'A resource-based policy is attached to the resource and has a Principal element naming who is allowed. A role trust policy is the resource-based policy of the role. Execution role policies are identity-based, and boundaries and session policies only restrict.',
+    why: ['Attached to a role and has no Principal, so it is identity-based.', 'A boundary caps permissions and has no Principal.', 'A session policy narrows one session and has no Principal.', 'Correct: the trust policy is attached to the role (the resource) and names a Principal.'],
+    ref: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_identity-vs-resource.html' },
+  { id: 'l2a-q4', skill: '2.1.2', type: 'single', select: 1,
+    stem: 'A role has the AdministratorAccess managed policy attached. Its permissions boundary allows only s3:* and dynamodb:*. Code running as the role calls lambda:InvokeFunction. What happens?',
+    options: ['It is allowed, because AdministratorAccess allows every action', 'It is allowed, because boundaries only restrict IAM API actions', 'It is denied, because effective rights are the intersection', 'It is denied, because a boundary replaces the identity policy'],
+    answer: [2],
+    explanation: 'With a boundary, effective permissions are the intersection of the identity policy and the boundary. Lambda is outside the boundary, so the call is denied.',
+    why: ['The boundary caps what AdministratorAccess can give.', 'Boundaries apply to all services, not just IAM.', 'Correct: an action must be allowed by both.', 'The boundary filters rather than replaces. S3 still needs the identity policy.'],
+    ref: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html' },
+  { id: 'l2a-q5', skill: '2.1.6', type: 'single', select: 1, qualifier: 'least privilege',
+    stem: 'A role in account A must read objects from a bucket in account B. The bucket policy in account B allows s3:GetObject for the role\'s ARN, but calls still fail with AccessDenied. What should the developer do to fix this while following least privilege?',
+    options: ['Add an identity policy in account A that allows the reads', 'Attach AmazonS3FullAccess to the role in account A', 'Turn off S3 Block Public Access on the bucket in account B', 'Add a permissions boundary in account A allowing the reads'],
+    answer: [0],
+    explanation: 'Cross-account access needs both sides. Account B\'s resource policy names the role, and account A must still allow its role to make the call. A policy scoped to that bucket\'s reads is least privilege. AmazonS3FullAccess would also work, but it grants far more than needed.',
+    why: ['Correct: the missing side, scoped to exactly the needed action.', 'This works, but it grants every S3 action on every bucket, so it is not least privilege.', 'This isn\'t public access, so Block Public Access is irrelevant.', 'Boundaries only limit permissions. They never grant them.'],
+    ref: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html' },
+  { id: 'l2a-q6', skill: '2.1.6', type: 'multi', select: 2,
+    stem: 'Consider requests within a single AWS account that has no SCPs, permissions boundaries or session policies. Which TWO statements about policy evaluation are correct?',
+    options: ['An identity Allow overrides a bucket policy explicit Deny', 'A request no policy mentions is denied by default', 'A permissions boundary alone grants the actions it lists', 'A session policy can add rights the role policy lacks', 'A resource-based Allow alone can grant the access'],
+    answer: [1, 4],
+    explanation: 'Every request starts as an implicit deny, and in the same account an Allow from either policy type is enough. Explicit denies always win, and boundaries and session policies only restrict.',
+    why: ['Explicit deny beats any allow.', 'Correct: the default is an implicit deny.', 'Boundaries cap permissions. They never grant them.', 'Session policies only narrow a session.', 'Correct: same-account access is the union of both policy types.'],
+    ref: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html' }
+], { key: 'lesson-0002a', lesson: 'L2a' });
+</script>
+</body>
+</html>

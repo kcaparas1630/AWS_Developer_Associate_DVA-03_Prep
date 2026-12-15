@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Challenge 3 · Three outcomes</title><link rel="stylesheet" href="../assets/style.css"></head>
+<body data-lesson="challenge-03" data-label="C03"><main>
+<div class="crumbs"><a href="../index.html">Course home</a> · <a href="index.html">Challenges</a></div>
+<h1>Challenge 3 · Three outcomes</h1>
+<p class="subtitle">Rebuild the Lesson 2b lab from memory: one allow, one explicit deny, one implicit deny.</p>
+<div class="meta"><span>≈ 20 min</span><span>Cost: under $0.01 (two tiny S3 objects)</span><span class="tag">Lesson 2b</span><span class="tag">Lesson 2a</span><span class="tag">Lesson 1</span><span class="tag">2.1.6</span></div>
+<p>Do this at the start of the session after Lesson 2b. There's nothing to read. You work from memory, then grade yourself. Allowed: <code>aws &lt;command&gt; help</code>. Not allowed: the lessons or notes.</p>
+<div id="lab"></div>
+<h2>Log it</h2><p>Copy the missed-step lines into <code>misses.md</code> under <em>Misses</em>, add <code>- YYYY-MM-DD | C03</code> under <em>Done</em>, then commit and push.</p>
+<div class="pager"><span><a href="02-two-doors.html">← Challenge 2</a></span><span><a href="index.html">All challenges</a></span></div>
+</main>
+<script src="../assets/lesson.js"></script>
+<script>
+BuildLab.mount(document.getElementById('lab'), {
+  id: 'c03', title: 'Three outcomes',
+  task: `<p>In CloudShell, <strong>without the lessons or any notes</strong>:</p><ol>
+    <li>Create an S3 bucket with one object under <code>public/</code> and one under <code>secret/</code>.</li>
+    <li>Create an IAM role your account can assume. Give it an inline policy that lets it list the bucket and read every object <em>except</em> those under <code>secret/</code>.</li>
+    <li>Use the IAM policy simulator to show one <code>allowed</code>, one <code>explicitDeny</code> and one <code>implicitDeny</code> decision.</li>
+    <li>Assume the role and prove with real calls that listing works, reading <code>public/</code> works, and reading <code>secret/</code> fails.</li>
+    <li>Clean up everything you created.</li></ol>
+    <p>Stuck on syntax? <code>aws iam help</code> and <code>aws sts assume-role help</code> are allowed, because they document the command, not the lesson.</p>`,
+  items: [
+    { step: 'Created a bucket with objects under two different prefixes', why: 'You need two paths so a deny can apply to one while an allow covers both.' },
+    { step: 'Trust policy lets your account assume the role (sts:AssumeRole)', why: 'Without a trust policy that allows you, nobody can get the role\'s credentials.' },
+    { step: 'Allowed s3:ListBucket on the bucket ARN, without /*', why: 'ListBucket is a bucket-level action, so the object ARN form breaks listing.' },
+    { step: 'Allowed s3:GetObject on bucket/*', why: 'An object-level action that covers every object.' },
+    { step: 'Explicit Deny for s3:GetObject on bucket/secret/*', why: 'An explicit deny overrides the broader allow for just that prefix.' },
+    { step: 'Simulator showed allowed, explicitDeny and implicitDeny', why: 'Proves all three evaluation outcomes without side effects.' },
+    { step: 'Assumed the role and exported all three credential values', why: 'Temporary credentials need the session token, and environment variables override CloudShell\'s own credentials in the chain.' },
+    { step: 'Unset the variables and deleted the inline policy, role and bucket', why: 'Leftover roles are access risks and buckets cost money. The inline policy must go before the role.' } ],
+  solution: `<pre><code>ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+BUCKET=dva-c03-\${ACCOUNT}-$RANDOM; aws s3 mb s3://$BUCKET
+echo hello &gt; a.txt; echo classified &gt; b.txt
+aws s3 cp a.txt s3://$BUCKET/public/a.txt; aws s3 cp b.txt s3://$BUCKET/secret/b.txt
+cat &gt; trust.json &lt;&lt;EOF
+{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"arn:aws:iam::\${ACCOUNT}:root"},"Action":"sts:AssumeRole"}]}
+EOF
+cat &gt; perms.json &lt;&lt;EOF
+{"Version":"2012-10-17","Statement":[
+ {"Effect":"Allow","Action":"s3:ListBucket","Resource":"arn:aws:s3:::\${BUCKET}"},
+ {"Effect":"Allow","Action":"s3:GetObject","Resource":"arn:aws:s3:::\${BUCKET}/*"},
+ {"Effect":"Deny","Action":"s3:GetObject","Resource":"arn:aws:s3:::\${BUCKET}/secret/*"}]}
+EOF
+aws iam create-role --role-name dva-c03 --assume-role-policy-document file://trust.json
+aws iam put-role-policy --role-name dva-c03 --policy-name read-not-secret --policy-document file://perms.json
+ROLE=arn:aws:iam::\${ACCOUNT}:role/dva-c03
+sim() { aws iam simulate-principal-policy --policy-source-arn $ROLE --action-names "$1" --resource-arns "$2" \\
+  --query 'EvaluationResults[0].EvalDecision' --output text; }
+sim s3:GetObject    arn:aws:s3:::\${BUCKET}/public/a.txt    # allowed
+sim s3:GetObject    arn:aws:s3:::\${BUCKET}/secret/b.txt    # explicitDeny
+sim s3:DeleteObject arn:aws:s3:::\${BUCKET}/public/a.txt    # implicitDeny
+sleep 10
+read AK SK ST &lt;&lt;&lt; $(aws sts assume-role --role-arn $ROLE --role-session-name c03 \\
+  --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text)
+export AWS_ACCESS_KEY_ID=$AK AWS_SECRET_ACCESS_KEY=$SK AWS_SESSION_TOKEN=$ST
+aws s3 ls s3://$BUCKET --recursive       # works
+aws s3 cp s3://$BUCKET/public/a.txt -    # hello
+aws s3 cp s3://$BUCKET/secret/b.txt -    # 403: explicit deny
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+aws iam delete-role-policy --role-name dva-c03 --policy-name read-not-secret
+aws iam delete-role --role-name dva-c03
+aws s3 rb s3://$BUCKET --force
+rm -f a.txt b.txt trust.json perms.json</code></pre>
+<p>Facts: <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html">IAM policy simulator</a> · <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html">Explicit deny vs allow</a></p>` });
+</script></body></html>

@@ -1,20 +1,19 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Challenge 2 · Two doors</title><link rel="stylesheet" href="../assets/style.css"></head>
-<body data-lesson="challenge-02"><main>
+<body data-lesson="challenge-02" data-label="C02"><main>
 <div class="crumbs"><a href="../index.html">Course home</a> · <a href="index.html">Challenges</a></div>
 <h1>Challenge 2 · Two doors</h1>
 <p class="subtitle">Grant access through the resource's door only, then lock it from the identity's side.</p>
-<div class="meta"><span>≈ 15 min</span><span>Cost: under $0.01 (one tiny S3 object)</span><span class="tag">Lesson 2</span><span class="tag">Lesson 1</span><span class="tag">2.1.6</span></div>
-<p>There's nothing to read. You work from memory, then grade yourself. Allowed: <code>aws &lt;command&gt; help</code>. Not allowed: the lessons or notes.</p>
+<div class="meta"><span>≈ 15 min</span><span>Cost: under $0.01 (one tiny S3 object)</span><span class="tag">Lesson 2a</span><span class="tag">Lesson 1</span><span class="tag">2.1.6</span></div>
+<p>Do Challenges 1 and 2 at the start of the session after Lesson 2a. There's nothing to read. You work from memory, then grade yourself. Allowed: <code>aws &lt;command&gt; help</code>. Not allowed: the lessons or notes.</p>
 <div id="lab"></div>
-<h2>Log it</h2><p>Paste the line into <code>PROGRESS.md</code> and push.</p>
-<div id="summary"></div>
-<div class="pager"><span><a href="01-chain-reaction.html">← Challenge 1</a></span><span><a href="index.html">All challenges</a></span></div>
+<h2>Log it</h2><p>Copy the missed-step lines into <code>misses.md</code> under <em>Misses</em>, add <code>- YYYY-MM-DD | C02</code> under <em>Done</em>, then commit and push.</p>
+<div class="pager"><span><a href="01-chain-reaction.html">← Challenge 1</a></span><span><a href="03-three-outcomes.html">Challenge 3 →</a></span></div>
 </main>
 <script src="../assets/lesson.js"></script>
 <script>
-const lab = BuildLab.mount(document.getElementById('lab'), {
+BuildLab.mount(document.getElementById('lab'), {
   id: 'c02', title: 'Two doors',
   task: `<p>In CloudShell:</p><ol>
     <li>Create a bucket with one object under <code>docs/</code>.</li>
@@ -64,5 +63,4 @@ aws iam delete-role --role-name dva-c02
 aws s3 rb s3://$BUCKET --force
 rm -f a.txt trust.json bp.json deny.json</code></pre>
 <p>Facts: <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html">Policy evaluation: identity + resource policies in one account</a></p>` });
-Summary.mount(document.getElementById('summary'), { lesson: 'C02', lab });
 </script></body></html>

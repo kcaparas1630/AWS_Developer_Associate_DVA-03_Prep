@@ -1,20 +1,19 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Challenge 1 · Chain reaction</title><link rel="stylesheet" href="../assets/style.css"></head>
-<body data-lesson="challenge-01"><main>
+<body data-lesson="challenge-01" data-label="C01"><main>
 <div class="crumbs"><a href="../index.html">Course home</a> · <a href="index.html">Challenges</a></div>
 <h1>Challenge 1 · Chain reaction</h1>
 <p class="subtitle">Prove the role-chaining limit and the GetCallerIdentity exception in your own account.</p>
-<div class="meta"><span>≈ 15 min</span><span>Cost: free (IAM, STS, CloudShell)</span><span class="tag">Lesson 1</span><span class="tag">Lesson 2</span><span class="tag">2.1.6 · 2.1.7</span></div>
-<p>There's nothing to read. You work from memory, then grade yourself. Allowed: <code>aws &lt;command&gt; help</code>. Not allowed: the lessons or notes.</p>
+<div class="meta"><span>≈ 15 min</span><span>Cost: free (IAM, STS, CloudShell)</span><span class="tag">Lesson 1</span><span class="tag">Lesson 2a</span><span class="tag">2.1.6 · 2.1.7</span></div>
+<p>Do Challenges 1 and 2 at the start of the session after Lesson 2a. There's nothing to read. You work from memory, then grade yourself. Allowed: <code>aws &lt;command&gt; help</code>. Not allowed: the lessons or notes.</p>
 <div id="lab"></div>
-<h2>Log it</h2><p>Paste the line into <code>PROGRESS.md</code> and push. Your misses come back in a later spaced review.</p>
-<div id="summary"></div>
+<h2>Log it</h2><p>Copy the missed-step lines into <code>misses.md</code> under <em>Misses</em>, add <code>- YYYY-MM-DD | C01</code> under <em>Done</em>, then commit and push.</p>
 <div class="pager"><span><a href="index.html">← All challenges</a></span><span><a href="02-two-doors.html">Challenge 2 →</a></span></div>
 </main>
 <script src="../assets/lesson.js"></script>
 <script>
-const lab = BuildLab.mount(document.getElementById('lab'), {
+BuildLab.mount(document.getElementById('lab'), {
   id: 'c01', title: 'Chain reaction',
   task: `<p>In CloudShell:</p><ol>
     <li>Check who you are. Write down <strong>before going further</strong> whether your own identity is an IAM user or already a role session, and how you can tell.</li>
@@ -60,5 +59,4 @@ aws iam delete-role --role-name dva-c01-hop
 aws iam delete-role --role-name dva-c01-target
 rm -f trust.json hop.json</code></pre>
 <p>Facts: <a href="https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html">AssumeRole (DurationSeconds, role chaining)</a> · <a href="https://docs.aws.amazon.com/STS/latest/APIReference/API_GetCallerIdentity.html">GetCallerIdentity</a></p>` });
-Summary.mount(document.getElementById('summary'), { lesson: 'C01', lab });
 </script></body></html>

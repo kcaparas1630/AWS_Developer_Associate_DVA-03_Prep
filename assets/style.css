@@ -145,18 +145,14 @@ button:disabled { opacity: .4; cursor: default; }
 .answers strong { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: .2rem; }
 .answers ol { margin: 0; padding-left: 1.2rem; }
 .recall-hidden { display: none !important; }
-.locked > :not(.lock-note) { display: none !important; }
-.lock-note { display: none; }
-.locked > .lock-note { display: block; font-family: var(--sans); font-size: .85rem; color: var(--muted); border: 1px dashed var(--rule); border-radius: 8px; padding: 1rem; text-align: center; margin: 2rem 0; }
 .checkpoint, .buildlab { font-family: var(--sans); font-size: .9rem; border: 2px solid var(--ink); border-radius: 10px; padding: 1rem 1.2rem; margin: 2rem 0; background: #fff; }
 .buildlab { border-color: var(--accent); }
 .cp-head h3 { margin: .1rem 0 .5rem; font-family: var(--serif); font-size: 1.15rem; font-weight: 400; }
 .cp-kicker { font-size: .68rem; text-transform: uppercase; letter-spacing: .1em; color: var(--accent); font-weight: 700; }
 .cp-lead { color: var(--muted); }
-.cp-rush { background: #fff6dd; border-left: 3px solid var(--flag); padding: .5rem .8rem; border-radius: 0 6px 6px 0; }
 .cp-q { margin: .9rem 0; }
 .cp-q label { display: block; margin-bottom: .3rem; }
-.cp-q textarea, .why-prompt textarea, .sum-out { width: 100%; font: inherit; font-size: .88rem; padding: .5rem .6rem; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); }
+.cp-q textarea, .why-prompt textarea { width: 100%; font: inherit; font-size: .88rem; padding: .5rem .6rem; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); }
 .cp-q.graded { border-top: 1px solid var(--rule); padding-top: .8rem; }
 .cp-yours, .cp-model, .why-model { padding: .5rem .7rem; border-radius: 6px; margin: .35rem 0; }
 .cp-yours { background: var(--panel); }
@@ -173,7 +169,11 @@ button:disabled { opacity: .4; cursor: default; }
 .bl-task { background: var(--panel); border-radius: 8px; padding: .6rem 1rem; }
 mark.qual { background: #ffe58a; padding: 0 .15em; border-radius: 2px; }
 .qual-note { margin-top: .5rem; font-size: .82rem; }
-@media print { .recall-hidden, .locked > * { display: block !important; } .lock-note { display: none !important; } }
+@media print { .recall-hidden { display: block !important; } }
 .bl-solution { margin: 1rem 0; } .bl-solution summary { cursor: pointer; font-weight: 600; }
 .challenge-card { border: 1px solid var(--rule); border-radius: 10px; padding: .8rem 1.1rem; margin: 1rem 0; background: #fff; }
 .challenge-card h3 { margin: .2rem 0; }
+
+.miss-lines { margin: .8rem 0; font-family: var(--sans); }
+.miss-lines span { display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: .2rem; }
+.miss-lines pre { white-space: pre-wrap; font-size: .78rem; margin: 0; }

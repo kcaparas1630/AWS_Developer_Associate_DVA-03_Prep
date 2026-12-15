@@ -1,3 +1,7 @@
+---
+status: superseded by LR-0004 (logging and retention-comparison parts)
+---
+
 # Lesson format switched to retrieval-first, as a retention experiment
 
 From Lesson 2 on, the learner asked for retrieval-heavy lessons. Each lesson now has a written spaced review of earlier misses with no hints, short sections that each end in a closed-book written checkpoint, "why does this step exist" prompts, a build-from-memory lab, and qualifiers highlighted only during review. Lesson 1 (read, then quiz; first attempt 4/8) is the baseline.

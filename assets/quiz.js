@@ -109,6 +109,17 @@
       const r = score.querySelector('.retry');
       if (r) r.onclick = () => mount(root, wrong, opts);
       score.querySelector('.reset').onclick = () => mount(root, opts._all || questions, opts);
+      // First full attempt only: ready-made lines for misses.md (date | lesson | question).
+      if (opts.lesson && questions === opts._all && wrong.length) {
+        const d = new Date().toISOString().slice(0, 10);
+        const short = (s) => (s.length > 170 ? s.slice(0, 167).trimEnd() + '…' : s);
+        const lines = wrong.map((q) => `- ${d} | ${opts.lesson} | quiz ${q.id}: ${short(q.stem)}`).join('\n');
+        const box = document.createElement('div');
+        box.className = 'miss-lines';
+        box.innerHTML = `<span>Add these to misses.md</span><pre></pre>`;
+        box.querySelector('pre').textContent = lines;
+        score.appendChild(box);
+      }
     };
 
     opts._all = opts._all || questions;
