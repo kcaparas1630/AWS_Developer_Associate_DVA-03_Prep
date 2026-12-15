@@ -11,6 +11,15 @@ Spaced reviews are built from this file only (`review.html`). Each miss comes ba
 - 2026-12-14 | L1 | quiz Q4: Which THREE values must an application supply to sign AWS API requests with temporary credentials from AssumeRole? (chose console password instead of session token)
 - 2026-12-14 | L1 | quiz Q5: A Lambda function uses its execution role to call AssumeRole with DurationSeconds=7200; the target role allows 12 hours. What happens? (missed role chaining)
 - 2026-12-14 | L1 | quiz Q6: An explicit deny on sts:GetCallerIdentity is attached to a user. What happens when the user runs aws sts get-caller-identity? (thought the deny blocks it)
+- 2026-12-15 | L2a | How do you tell a resource-based policy from an identity-based one? Give two examples of resource-based policies.
+- 2026-12-15 | L2a | Which policy types can only restrict permissions and never grant them?
+- 2026-12-15 | L2a | When is one Allow enough, and when do you need an Allow on both sides?
+- 2026-12-15 | L2a | quiz l2a-q3: A developer reviews four policy documents in an account. Which of them is a resource-based policy?
+- 2026-12-15 | L2a | quiz l2a-q4: A role has the AdministratorAccess managed policy attached. Its permissions boundary allows only s3:* and dynamodb:*. Code running as the role calls lambda:InvokeFunct…
+- 2026-12-15 | C01 | Correctly predicted the direct 2-hour assume (succeeds as an IAM user; fails if I am already a role)
+- 2026-12-15 | C01 | Exported all three credential values for hop and confirmed GetCallerIdentity still works
+- 2026-12-15 | C01 | hop → target: 2 hours failed, 1 hour succeeded
+- 2026-12-15 | C01 | Unset variables; deleted inline policies, then both roles
 
 ## Done
 One line per finished lesson or challenge, even with zero misses: `- date | L2a` or `- date | C01`. This is how Claude knows what to prepare next.
