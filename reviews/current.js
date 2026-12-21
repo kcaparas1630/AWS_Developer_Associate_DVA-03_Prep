@@ -5,7 +5,7 @@
  * Questions are reworded from the original so they can't be answered from memory of the options.
  */
 window.REVIEW = {
-  generated: '2026-12-20',
+  generated: '2026-12-21',
   items: [
     { from: 'L1', missedOn: '2026-12-14', line: 'L1 | quiz Q3 (ECS task role vs execution role)',
       q: 'An ECS task pulls its image without problems, but the app\'s S3 calls get AccessDenied. Which role is missing the permission, and what is the other ECS role for?',
