@@ -20,6 +20,9 @@ Spaced reviews are built from this file only (`review.html`). Each miss comes ba
 - 2026-12-15 | C01 | Exported all three credential values for hop and confirmed GetCallerIdentity still works
 - 2026-12-15 | C01 | hop → target: 2 hours failed, 1 hour succeeded
 - 2026-12-15 | C01 | Unset variables; deleted inline policies, then both roles
+- 2026-12-26 | D01 | A container on ECS has a task role with the right permissions. Someone also left AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY in the container's environment after a test. Which credentials does the SDK use?
+- 2026-12-26 | D02 | A policy with "Effect": "Deny", "Action": "sts:*", "Resource": "*" is attached to a role. Code running as that role calls GetCallerIdentity, then AssumeRole on another role. What happens?
+- 2026-12-26 | D02 | The output shows arn:aws:sts::111122223333:assumed-role/orders-api/i-0abc. A call was denied. Where do you look for the missing permission?
 
 ## Done
 One line per finished lesson or challenge, even with zero misses: `- date | L2a` or `- date | C01`. This is how Claude knows what to prepare next.
