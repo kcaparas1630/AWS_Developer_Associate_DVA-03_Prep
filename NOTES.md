@@ -10,23 +10,27 @@
 - One concept per lesson: 10 minutes reading, 5 minutes testing. If a concept needs more, split it into two lessons.
 - Never reuse a question. An idea can come back, but always with a new question.
 - If I miss days, I open the next lesson. Nothing to catch up on.
-- Challenges get their own day. They don't block the next lesson.
+- 15 minutes (one lesson) is the minimum on a busy day. On a good day I do as many lessons as I want. There is no daily target.
+- At most one challenge a day. Challenges don't block the next lesson.
 - Open each lesson with one question that the reading answers.
 - After the reading, test me closed-book, including at least one answer written from memory. Show me what I missed and why.
 - If I stop asking questions or rush partway through, treat it as a signal to run a recall checkpoint, not to push ahead or suggest a break.
-- For hands-on topics, give me a "build from memory" lab as a challenge on its own day: I do the task in the AWS console or CLI without the guide open, then grade myself against a checklist.
+- For hands-on topics, give me a "build from memory" lab as a separate challenge: I do the task in the AWS console or CLI without the guide open, then grade myself against a checklist.
 - Ask me to explain why each step exists in my own words, not just to repeat the steps.
 - Record every missed quiz or checkpoint question in `misses.md`, and bring the idea back at least two days later with a new question and no hints. It never holds up the next lesson.
 - In quiz questions, highlight the qualifier (for example "least operational overhead" or "most cost-effective") only during review, not in the question itself, so I practice spotting it.
 
 ### How these rules are implemented (from 2026-12-27)
 - **Daily page:** `aws-15-minutes/index.html`. Lesson order is `aws-15-minutes/plan.js` (159 concepts). Written lessons are in `aws-15-minutes/days.js` (days 1–7 so far).
-- **Session order:** the next unfinished day, and nothing before it. Spaced review (`review.html`) and challenges are optional extras and never a gate.
+- **Session order:** the next unfinished lesson, then as many more as the learner wants. A "day" in `aws-15-minutes/` is a lesson number, not a calendar day.
+- **Keep at least 14 unread lessons written,** so a good day never runs out.
+- **Pace check on 2027-01-17:** count the `D` lines in `misses.md` `## Done`. Around 65: mid-March holds. Around 45: April. 110 or more: end of January is possible but tight. Report the count and ask before changing `MISSION.md`.
+- Spaced review (`review.html`) and challenges are optional extras and never a gate.
 - **Lesson shape (15 min):** one question before reading (`ask`) → one concept (`read`) → one line to remember (`keep`) → sources (`src`) → 4 test questions: 1 written from memory, 3 single-choice, at least one of them a new question on an earlier idea (`from`; day 1 uses Lesson 1). Copy the format of the existing days.
 - **Before adding a question,** check it against `days.js`, `lessons/`, `challenges/`, `mock-exams/` and `reviews/current.js`, including its git history. New wording alone is not enough: change the situation or what is asked.
 - **Answers are saved in the browser only.** The repo copy uses localStorage, so Claude and the nightly task can't see them. `misses.md` is how they learn what was finished and missed.
 - **Earlier lessons** (`lessons/`, L1, L2a, L2b) stay as they are for reference. They are no longer the template or the path.
-- **Build-from-memory labs live in challenges,** on their own day.
+- **Build-from-memory labs live in challenges,** at most one a day.
 - **Components for earlier lessons, challenges and review:** `assets/lesson.js` provides `Checkpoint`, `WhyPrompt` and `BuildLab`; `assets/quiz.js` provides the quiz.
   - No section locking and no timer. The learner hides the section themselves; the checkpoint has an optional "Hide the section above" button that does nothing unless clicked.
   - Checkpoints keep self-ticked key points, and every missed point shows "Why it matters".
@@ -46,7 +50,7 @@
   - Self-graded checklist of steps, each with a "why".
   - Reference solution shown only after grading. Missed steps print `misses.md` lines.
 - Every challenge interleaves 2 or more earlier lessons and deliberately hits logged misses.
-- Each challenge gets its own day. An unfinished challenge never blocks the next lesson.
+- At most one challenge a day. An unfinished challenge never blocks the next lesson.
 
 ## Retention practice
 - **New questions on the same ideas** replace the 7-day retest of the same quiz. They come inside later lessons' tests, so there are no retest dates and nothing to catch up on. Misses go into `misses.md` like any other miss. No comparison metrics are kept.
@@ -63,4 +67,5 @@
 - 2026-12-15: The learner set new lesson-building rules (above). Lesson 2 was rebuilt in the new format.
 - 2026-12-15: Added hands-on challenges 1 (role chaining + GetCallerIdentity under deny) and 2 (bucket-policy-only access + identity-side explicit deny).
 - 2026-12-15: The learner changed the setup: lessons capped at 30–40 min (Lesson 2 split into 2a and 2b), no locking or timer, one log file (`misses.md`), challenges as the main practice, and the retention experiment reduced to a 7-day cold retest with no metrics. L2's build lab became Challenge 3. Spaced review moved to `review.html`. See LR-0004.
-- 2026-12-27: The learner switched to 15-minute lessons and added `aws-15-minutes/` (days 1–7 written, built around the 13 open misses). The rules above replace the 30–40 minute cap, challenge-first order and 7-day retest from LR-0004. `MISSION.md` still has the old date and hours until the learner gives new ones.
+- 2026-12-27: The learner switched to 15-minute lessons and added `aws-15-minutes/` (days 1–7 written, built around the 13 open misses). The rules above replace the 30–40 minute cap, challenge-first order and 7-day retest from LR-0004.
+- 2026-12-27: The learner set a flexible pace (one lesson minimum, no daily target) and a mid-March 2027 exam target in `MISSION.md`. See LR-0005.

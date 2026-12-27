@@ -85,7 +85,7 @@ function today(){const n=next(),d=n&&P[n-1];
   const started=n&&Object.keys(day(n).a).length>0;
   return `<section class="slab">${n?`<p class="small">Day ${n} of ${P.length}</p><h1>${esc(d.t)}</h1><p>${D[n].ask}</p><a class="btn" href="#day-${n}${started?'-test':''}">${started?'Go on with the test':`Start day ${n}`}</a>`
    :`<h1>The first ${last} days are done</h1><p>The next week is written from what you missed. Send Claude this message: <b>Write my next AWS week.</b></p>`}</section>
-  <main><h2>How a day works</h2><ol><li><b>Read one concept,</b> up to 10 minutes.</li><li><b>Take the test,</b> about 5 minutes. The answers stay hidden until you answer.</li><li><b>Stop.</b> One concept is the whole day.</li></ol>
+  <main><h2>How a day works</h2><ol><li><b>Read one concept,</b> up to 10 minutes.</li><li><b>Take the test,</b> about 5 minutes. The answers stay hidden until you answer.</li><li><b>Stop, or open the next one.</b> One concept is enough on a busy day. On a good day, do as many as you like.</li></ol>
   <p>If you skip a day or a week, open the next one. There is nothing to catch up on.</p>
   <h2>Days 1 to ${last}</h2><p>You start with the ideas behind your 13 open misses. They come down to seven concepts, and most of what follows depends on them.</p>${P.slice(0,last).map(x=>row(x)).join('')}
   <p class="small where" style="margin-top:20px">${where}</p></main>`}
@@ -107,7 +107,7 @@ function qhtml(n,i){const t=D[n].test[i],a=day(n).a[i]||{},id=`d${n}q${i}`,ok=ri
 function end(n){const T=D[n].test,s=day(n),all=T.every((_,i)=>s.a[i]?.shown);clr=`<button class="plain" id="clr" data-clear>Clear my answers for day ${n}</button>`;if(!all)return `<p class="small">Answer all ${T.length} to finish the day.</p>${T.some((_,i)=>s.a[i]?.shown)?clr:''}`;
   const miss=T.map((t,i)=>right(t,s.a[i])?null:t).filter(Boolean),strip=h=>{const e=document.createElement('div');e.innerHTML=h;return e.textContent};
   const lines=miss.map(t=>`- ${s.on||ymd()} | D${String(n).padStart(2,'0')} | ${strip(t.q)}`).join('\n');
-  return `<h2>${T.length-miss.length} of ${T.length}</h2>${miss.length?`<p>What you missed comes back with a new question when the next week is written. You do not need to redo this day.</p>`:'<p>No misses. Stop here for today.</p>'}
+  return `<h2>${T.length-miss.length} of ${T.length}</h2>${miss.length?`<p>What you missed comes back with a new question when the next week is written. You do not need to redo this day.</p>`:'<p>No misses. Stop here, or open the next one.</p>'}
   ${s.done?`<p><b>Day ${n} is finished.</b> Did it fit in 15 minutes?</p><div class="acts">${['Under 15','About 15','Over 15'].map((x,j)=>`<button data-fit="${j}" id="fit${j}" aria-pressed="${s.fit===x}" class="${s.fit===x?'main':''}">${x}</button>`).join('')}</div><div class="acts"><a class="btn" href="#today">Back to today</a></div>`
   :`<div class="acts"><button class="main" id="fin" data-fin>Finish day ${n}</button></div>`}
   ${miss.length?`<details><summary>Lines for misses.md</summary><p class="small">Only if you still keep that file. This page already has your answers.</p><pre id="ml">${esc(lines)}</pre><button id="cp" data-copy>Copy</button></details>`:''}
@@ -116,11 +116,11 @@ function end(n){const T=D[n].test,s=day(n),all=T.every((_,i)=>s.a[i]?.shown);clr
 function test(n){return `<main style="padding-top:12px"><p class="small">Day ${n} test. The reading is closed on purpose.</p><h1>${esc(P[n-1].t)}</h1>${D[n].test.map((_,i)=>qhtml(n,i)).join('')}<div id="end">${end(n)}</div><p style="margin-top:24px"><a href="#day-${n}">Open the reading again</a></p></main>`}
 
 function plan(){const left=P.length-doneCount(),pace=[1,2,3].map(k=>[k,Math.ceil(left/k)]);
-  const need=Math.ceil(left/Math.max(1,Math.round((new Date(2027,1,7)-new Date)/864e5)));
+  const need=Math.ceil(left/Math.max(1,Math.ceil((new Date(2027,1,18)-new Date)/864e5)));
   return `<main style="padding-top:12px"><h1>${P.length} days, one concept each</h1>
   <p>At one concept a day from today, the last one falls on <b>${fmt(left-1)}</b>. An exam in January or early February does not fit this pace.</p>
   <div class="pace">${pace.map(([k,d])=>`<div>${k} a day</div><div><i style="width:${Math.round(100/k)}%"></i>${fmt(d-1)}</div>`).join('')}</div>
-  ${need>1&&new Date<new Date(2027,1,7)?`<p>Finishing by February 7 would take ${need} concepts a day.</p>`:''}
+  ${need>1&&new Date<new Date(2027,1,18)?`<p>For an exam in mid-March, finish the lessons by about February 17. That takes ${need} concepts a day on average.</p>`:''}
   <p>These dates cover reading and testing only. Mock exams and hands-on labs are extra, and you need both before you book. My estimate is three to four more weeks for them.</p>
   <h2>Where each exam skill is taught</h2><p>All 72 skills in the official exam guide are on this list. Search by topic or by skill number.</p>
   <input type="search" id="find" placeholder="DynamoDB, or 1.3.4" aria-label="Search the plan"><div id="list">${list('')}</div></main>`}
