@@ -5,7 +5,7 @@
  * Questions are reworded from the original so they can't be answered from memory of the options.
  */
 window.REVIEW = {
-  generated: '2026-12-26',
+  generated: '2026-12-27',
   items: [
     { from: 'L1', missedOn: '2026-12-14', line: 'L1 | quiz Q3 (ECS task role vs execution role)',
       q: 'An ECS task pulls its image without problems, but the app\'s S3 calls get AccessDenied. Which role is missing the permission, and what is the other ECS role for?',
@@ -93,6 +93,26 @@ window.REVIEW = {
       points: [
         { p: 'Unset the three variables first', why: 'Otherwise you are still acting as the lab role, which lacks IAM permissions.' },
         { p: 'Delete inline policies before the roles', why: 'DeleteRole fails while policies are still attached.' },
-        { p: 'Then delete both roles', why: 'Leftover roles are unused access that someone could assume.' } ] }
+        { p: 'Then delete both roles', why: 'Leftover roles are unused access that someone could assume.' } ] },
+    { from: 'D01', missedOn: '2026-12-26', line: 'D01 | leftover keys in the container environment vs task role',
+      q: 'An ECS task was using old keys from its environment variables. You remove both variables and deploy the task again, with no code change. Where do the credentials come from now, and why did the task role not win before?',
+      model: 'From the task role: ECS offers its credentials to the container, and the SDK reaches them once nothing earlier in the chain has any. Before, the SDK looked at environment variables first and stopped at the first credentials it found, so it never got to the task role.',
+      points: [
+        { p: 'Now the task role is used', why: 'With no keys in code, variables or files, the container credentials are next in line.' },
+        { p: 'Environment variables are checked before the container credentials', why: 'The order of the chain decides, not which credentials are better or newer.' },
+        { p: 'The SDK stops at the first credentials it finds', why: 'It does not compare sets and it gives no warning, so old keys win silently.' } ] },
+    { from: 'D02', missedOn: '2026-12-26', line: 'D02 | Deny sts:* with GetCallerIdentity and AssumeRole',
+      q: 'A security team does not want contractors to see the account number, so it denies sts:GetCallerIdentity for them. Someone suggests denying all of sts:* to be safe. What does each version really stop?',
+      model: 'The first version stops nothing: GetCallerIdentity needs no permission and works even under an explicit deny. The second still does not hide the account number, but it does block other STS calls such as AssumeRole, so contractors can no longer switch roles.',
+      points: [
+        { p: 'Denying GetCallerIdentity has no effect', why: 'It is the one exception to "an explicit deny always wins".' },
+        { p: 'Denying sts:* does block AssumeRole', why: 'The exception covers one call, not the whole service.' } ] },
+    { from: 'D02', missedOn: '2026-12-26', line: 'D02 | reading an assumed-role ARN to find the missing permission',
+      q: 'Two workers log these identities: assumed-role/billing-job/worker-3 and assumed-role/billing-job/worker-9. Both are denied when they read a queue. A colleague wants to attach a policy to worker-3 as a test. What is wrong with that plan, and what do you do?',
+      model: 'worker-3 is only a session name, so there is nothing to attach a policy to. Both workers use the role billing-job. Add the SQS permission to that role, and both sessions get it.',
+      points: [
+        { p: 'worker-3 is a session name, not an identity with policies', why: 'The last part of an assumed-role ARN is a label chosen when the role was assumed.' },
+        { p: 'The role is billing-job, and the permission goes there', why: 'The name right after assumed-role is always the role.' },
+        { p: 'The change applies to both workers', why: 'Every session of a role has the permissions of that role.' } ] }
   ]
 };

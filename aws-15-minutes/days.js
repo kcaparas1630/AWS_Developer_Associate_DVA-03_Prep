@@ -339,5 +339,350 @@ test:[
 {k:'pick',skill:'2.1.6',from:'Day 6: two accounts',q:`A role in account A has a boundary that allows <code>s3:*</code> and an identity policy that allows only SQS. A bucket policy in account B allows this role to read. The read is denied. What fixes it?`,
  o:['Add s3:GetObject to the role\'s identity policy','Add s3:GetObject to the role\'s boundary','Add a second Allow to the bucket policy in B','Add the role to the bucket\'s trust policy'],a:0,
  why:['Two accounts need an Allow on each side. A\'s side has only a ceiling, and a ceiling gives nothing.','The boundary already allows it. It still gives nothing.','B has already said yes. One Allow there is enough.','Buckets have no trust policy. Roles do.']}
+]},
+8:{
+ask:`A role has every permission it needs. Nobody can assume it. Nothing is wrong with its permissions. Where do you look?`,
+read:`
+<h2>A role has two doors to check</h2>
+<p>Every role carries two kinds of policy, and they answer different questions.</p>
+<table><thead><tr><th></th><th>Trust policy</th><th>Permissions policy</th></tr></thead><tbody>
+<tr><td>Question</td><td>Who may become this role?</td><td>What can the role do?</td></tr>
+<tr><td>Type</td><td>Resource-based, has a Principal</td><td>Identity-based, no Principal</td></tr>
+<tr><td>How many</td><td>One</td><td>Several</td></tr>
+<tr><td>Typical action</td><td><code>sts:AssumeRole</code></td><td><code>s3:GetObject</code>, <code>sqs:SendMessage</code></td></tr></tbody></table>
+<p>So a failed AssumeRole is not fixed by giving the role more permissions. The caller never got in.</p>
+<h2>Three kinds of Principal</h2>
+<pre>"Principal": { "Service": "lambda.amazonaws.com" }
+"Principal": { "AWS": "arn:aws:iam::111122223333:role/ci" }
+"Principal": { "AWS": "arn:aws:iam::111122223333:root" }</pre>
+<ol><li><b>A service.</b> Lambda may use this role for your function.</li>
+<li><b>One role or user.</b> Only that identity.</li>
+<li><b>A whole account.</b> This one is misread all the time. <code>:root</code> here does not mean the root user. It means the account, and it is the same as writing only the account number.</li></ol>
+<h2>Trusting an account is half a yes</h2>
+<p>When you trust an account, you hand the decision to that account. Its administrator must still allow <code>sts:AssumeRole</code> on this role, in the policy of the user or role that will call it.</p>
+<table><thead><tr><th>Trust policy names</th><th>Caller is in</th><th>Does the caller need its own Allow?</th></tr></thead><tbody>
+<tr><td>The caller itself</td><td>The same account</td><td>No</td></tr>
+<tr><td>The account</td><td>The same account</td><td>Yes</td></tr>
+<tr><td>The caller or its account</td><td>Another account</td><td>Yes</td></tr></tbody></table>
+<p>The last row is the rule from Day 6: two accounts, one Allow on each side.</p>
+<h2>Work through one</h2>
+<p>A company uses a partner's tool. The tool runs in account 4444 and must read reports in your account, 1111.</p>
+<ol><li>In 1111, create a role <code>report-reader</code>. Its <b>permissions policy</b> allows <code>s3:GetObject</code> on the reports.</li>
+<li>Its <b>trust policy</b> names the tool's role in 4444.</li>
+<li>In 4444, the tool's role gets an Allow for <code>sts:AssumeRole</code> on <code>report-reader</code>.</li></ol>
+<p>Leave out step 1 and the tool gets in but can do nothing. Leave out step 2 or 3 and it does not get in.</p>
+<h2>The deleted role trap</h2>
+<p>When you save a trust policy that names a role or user, AWS stores that identity's unique ID, not its name. If someone deletes it and creates a new one with the same name, the new one has a new ID. The trust no longer matches. This is on purpose: otherwise anyone who can create a role could take over an old name. Save the trust policy again with the ARN, and it points to the new role.</p>
+<pre>aws iam update-assume-role-policy --role-name report-reader \\
+  --policy-document file://trust.json</pre>
+<details><summary>Stop and think: this command takes the whole document. What happens to the old trust policy?</summary><p>It is replaced. Start from the current policy when you only want to add one principal.</p></details>`,
+keep:`The trust policy says who gets in. The permissions policy says what they can do inside.`,
+src:[['Principal element, IAM User Guide','https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html'],['Create a role for an IAM user','https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-user.html'],['assume-role, CLI reference','https://docs.aws.amazon.com/cli/latest/reference/sts/assume-role.html'],['update-assume-role-policy, CLI reference','https://docs.aws.amazon.com/cli/latest/reference/iam/update-assume-role-policy.html']],
+test:[
+{k:'write',skill:'2.1.7',q:`Without looking: what does each of a role's two policies decide, and what does it mean when the trust policy names an account ending in <code>:root</code>?`,
+ model:`The trust policy decides who may assume the role. The permissions policy decides what the role can do. An account ending in :root means the whole account, not its root user, and the caller there still needs its own Allow for sts:AssumeRole.`,
+ points:['Trust policy: who may assume the role','Permissions policy: what the role can do',':root means the whole account, not the root user','The caller still needs an Allow for sts:AssumeRole']},
+{k:'pick',skill:'2.1.7',q:`The trust policy of role <code>auditor</code> names <code>arn:aws:iam::111122223333:root</code>. Dana is an IAM user in that account, and her only policy gives read access to S3. Her AssumeRole call on <code>auditor</code> is denied. Why?`,
+ o:['Only the root user of the account may assume it','The role auditor has no S3 permissions of its own','Her own policy does not allow sts:AssumeRole on it','IAM users cannot assume a role in their own account'],a:2,
+ why:['In a Principal, :root stands for the account, not for its root user.','What the role can do is checked after somebody is inside it.','Trusting the account hands the decision to the account. Dana was not given that permission.','They can. It happens every day.']},
+{k:'pick',skill:'2.1.7',q:`The role <code>builder</code> trusts the role <code>ci</code> by its ARN. A cleanup script deletes <code>ci</code>, and a colleague creates it again with the same name and the same policies. What happens when the new <code>ci</code> tries to assume <code>builder</code>?`,
+ o:['It fails until the trust policy is saved again','It works, because the ARN is the same as before','It works, but for one session only','It fails, because names cannot be used twice'],a:0,
+ why:['The trust policy holds the unique ID of the old role. Saving it again picks up the new one.','The text looks the same, but AWS stored the ID of the deleted role.','There is no such grace session.','The name can be used again. It is just a different role now.']},
+{k:'pick',skill:'2.1.6',from:'Day 5: resource-based policies',q:`Four changes are on your to-do list. Which one do you make in a resource-based policy?`,
+ o:['Let the role <code>api</code> write to any table in its account','Stop the group <code>interns</code> from deleting objects','Limit the role <code>api</code> to S3 with a boundary','Let ECS tasks use the role <code>orders-app</code>'],a:3,
+ why:['That goes on the role, as an identity-based policy.','That goes on the group, as an identity-based policy.','A boundary only limits. It is not a resource-based policy.','That is the trust policy of orders-app, with ecs-tasks.amazonaws.com as Principal.']}
+]},
+9:{
+ask:`You may create Lambda functions. You write the code, pick an execution role that already exists, and the call is refused. The error does not mention Lambda. What is missing?`,
+read:`
+<h2>You are handing over power</h2>
+<p>When you create a function, you tell Lambda: run my code as this role. You never assume the role yourself. You give it to a service.</p>
+<p>That is dangerous if nobody checks it. Imagine you can only read logs, but you may create functions. You create one, pick a role with AdministratorAccess, and your code now runs as administrator. So AWS asks a second question: <b>may you hand over this role?</b></p>
+<p>That permission is <code>iam:PassRole</code>. The error looks like this:</p>
+<pre>User: arn:aws:iam::111122223333:user/dana is not authorized
+to perform: iam:PassRole on resource:
+arn:aws:iam::111122223333:role/orders-fn</pre>
+<h2>Three things must be true</h2>
+<table><thead><tr><th>What</th><th>Where it is set</th><th>What it answers</th></tr></thead><tbody>
+<tr><td>PassRole</td><td>On <b>you</b>, the person or pipeline that creates the function</td><td>May you hand over this role?</td></tr>
+<tr><td>Trust policy</td><td>On the role</td><td>May Lambda use this role?</td></tr>
+<tr><td>Permissions policy</td><td>On the role</td><td>What may the code do?</td></tr></tbody></table>
+<p>The first one fails with the message above. If the second one is wrong, Lambda says that the role cannot be assumed by Lambda. If the third one is wrong, the function is created, and it fails later when the code makes its first call.</p>
+<h2>Write it narrow</h2>
+<pre>{ "Effect": "Allow",
+  "Action": "iam:PassRole",
+  "Resource": "arn:aws:iam::111122223333:role/orders-fn",
+  "Condition": { "StringEquals": {
+    "iam:PassedToService": "lambda.amazonaws.com" } } }</pre>
+<ul><li><b>Resource</b> says which role you may hand over. With <code>*</code> you may hand over every role, also the administrator one.</li>
+<li><b>iam:PassedToService</b> says which service may receive it.</li></ul>
+<h2>It is a permission, not a call</h2>
+<p>There is no PassRole command to run. AWS checks it while you make another call, for example when you create a function. This has a side effect: <b>CloudTrail has no PassRole entry.</b> To see who gave which role to what, look for the call that created or changed the resource, such as CreateFunction.</p>
+<details><summary>Stop and think: your code in a Lambda function calls AssumeRole. Does it need PassRole?</summary><p>No. It becomes the other role itself, so it needs <code>sts:AssumeRole</code>. PassRole is only for giving a role to a service.</p></details>
+<h2>Same account only</h2>
+<p>You can pass a role only to a service in the same account as the role. If your function must work in another account, give it a role at home, and let that role assume the one over there.</p>
+<h2>How the exam uses it</h2>
+<p>The story is often a pipeline or a new developer: "has full Lambda access, and creating the function fails". The answer is PassRole on that one role. Wrong answers will change the execution role or offer AdministratorAccess.</p>`,
+keep:`PassRole sits on the person who hands over the role, not on the role. Assume means become it. Pass means give it to a service.`,
+src:[['Pass a role to an AWS service, IAM User Guide','https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html'],['Lambda identity and access troubleshooting','https://docs.aws.amazon.com/lambda/latest/dg/security_iam_troubleshoot.html'],['Pass a role to one service: example policy','https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_examples_iam-passrole-service.html'],['Lambda execution role','https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html']],
+test:[
+{k:'write',skill:'2.1.6',q:`Without looking: what does <code>iam:PassRole</code> allow, who needs it, and how is it different from <code>sts:AssumeRole</code>?`,
+ model:`PassRole lets someone give a role to an AWS service, for example an execution role to Lambda. The person or pipeline that creates the resource needs it. AssumeRole is different: the caller becomes the role itself and gets its temporary credentials.`,
+ points:['It allows giving a role to an AWS service','The one who creates or changes the resource needs it','AssumeRole means the caller becomes the role itself']},
+{k:'pick',skill:'2.1.6',from:'Day 2: reading the ARN',q:`A pipeline fails with: <code>User: arn:aws:sts::111122223333:assumed-role/pipeline-deploy/run-77 is not authorized to perform: iam:PassRole on resource: arn:aws:iam::111122223333:role/invoice-fn</code>. Where do you add the permission?`,
+ o:['On the role <code>invoice-fn</code>','On the role <code>pipeline-deploy</code>','On the IAM user <code>run-77</code>','On the trust policy of <code>pipeline-deploy</code>'],a:1,
+ why:['That is the role being handed over. The one who hands it over needs the permission.','It made the call. The first name after assumed-role is the role, and permissions belong to it.','run-77 is only a session name. No such user exists.','A trust policy says who may use the role, not what the role may do.']},
+{k:'pick',skill:'2.1.6',q:`A developer has <code>lambda:*</code> and may pass the role <code>batch-app</code>, which was made for EC2. Creating a function with it fails: the role cannot be assumed by Lambda. They wait and try again, with the same result. What fixes it?`,
+ o:['Give the developer iam:PassRole on every role in the account','Add lambda:InvokeFunction to the permissions of batch-app','Let the developer assume the role batch-app before the call','Trust <code>lambda.amazonaws.com</code> in the role'],a:3,
+ why:['Passing was allowed. The error is about Lambda, not about the developer.','That would let the role call functions. It does not let Lambda use the role.','The developer does not need to become the role to hand it over.','A role made for EC2 trusts only EC2. The trust policy must name Lambda.']},
+{k:'pick',skill:'2.1.6',q:`An auditor asks who gave the role <code>admin-tools</code> to a Lambda function last week. A search for PassRole events in CloudTrail finds nothing. What do you do?`,
+ o:['Search for the event that created or changed the function','Turn on data events, and PassRole will be listed from now on','Search for AssumeRole events made by that developer','Report that the role was never given to a function'],a:0,
+ why:['PassRole is checked inside another call, and that call names the role.','PassRole is not a call, so no kind of event will list it.','The developer did not become the role. They gave it to Lambda.','No PassRole entry proves nothing, because there never is one.']}
+]},
+10:{
+ask:`A policy lets your app download every file in a bucket. The same app cannot show a list of the files. The bucket name is correct in both places. What is different?`,
+read:`
+<h2>A bucket and its objects are two resources</h2>
+<p>S3 has two ARNs that look almost the same:</p>
+<pre>arn:aws:s3:::reports         the bucket
+arn:aws:s3:::reports/*       the objects in it</pre>
+<p>To a policy these are different things. The first does not include the second, and the second does not include the first.</p>
+<h2>Each action belongs to one of them</h2>
+<table><thead><tr><th>You want to</th><th>Action</th><th>Resource</th></tr></thead><tbody>
+<tr><td>List the files</td><td><code>s3:ListBucket</code></td><td>Bucket</td></tr>
+<tr><td>Read a file</td><td><code>s3:GetObject</code></td><td>Object</td></tr>
+<tr><td>Write a file</td><td><code>s3:PutObject</code></td><td>Object</td></tr>
+<tr><td>Delete a file</td><td><code>s3:DeleteObject</code></td><td>Object</td></tr></tbody></table>
+<p>To decide, ask: does this action work on one file, or on the bucket as a whole? A list is a question to the bucket.</p>
+<p>One name does not match. The API call is <code>ListObjectsV2</code>, but the permission is <code>s3:ListBucket</code>. There is no permission called ListObjects to look for.</p>
+<h2>So you write two statements</h2>
+<pre>[
+ { "Effect": "Allow",
+   "Action": "s3:ListBucket",
+   "Resource": "arn:aws:s3:::reports" },
+ { "Effect": "Allow",
+   "Action": ["s3:GetObject", "s3:PutObject"],
+   "Resource": "arn:aws:s3:::reports/*" }
+]</pre>
+<p>If an action and its ARN do not fit, AWS does not complain in a useful way. The statement simply matches nothing, and you get AccessDenied.</p>
+<h2>One folder only</h2>
+<p>For objects, put the folder in the ARN: <code>reports/2026/*</code>. For the list you cannot do that, because the resource is the bucket. There you use a condition:</p>
+<pre>{ "Effect": "Allow",
+  "Action": "s3:ListBucket",
+  "Resource": "arn:aws:s3:::reports",
+  "Condition": { "StringLike": { "s3:prefix": "2026/*" } } }</pre>
+<h2>The 403 that should be a 404</h2>
+<p>Your code asks for a file that does not exist. What comes back depends on <code>s3:ListBucket</code>:</p>
+<ul><li>You have it: <b>404</b>, no such key.</li>
+<li>You do not have it: <b>403</b>, access denied.</li></ul>
+<p>Without the right to list, S3 does not tell you that the file is missing. So a 403 on GetObject can mean "not allowed", or it can mean "not there". Check the key before you change the policy.</p>
+<details><summary>Stop and think: which permission does HeadObject need, the call that checks if one file exists?</summary><p><code>s3:GetObject</code>, on the object ARN. It asks about one file, not about the bucket.</p></details>`,
+keep:`List asks the bucket: no slash. Get, Put and Delete touch objects: slash star.`,
+src:[['How Amazon S3 works with IAM','https://docs.aws.amazon.com/AmazonS3/latest/userguide/security_iam_service-with-iam.html'],['Policies and permissions in Amazon S3','https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-policy-language-overview.html'],['GetObject: 403 and 404','https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html'],['Variables page: s3:prefix example','https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html']],
+test:[
+{k:'write',skill:'2.1.6',q:`Without looking: write the two S3 ARNs for a bucket called <code>photos</code>, and name one action that belongs to each.`,
+ model:`arn:aws:s3:::photos is the bucket, for s3:ListBucket. arn:aws:s3:::photos/* is the objects, for example s3:GetObject, s3:PutObject or s3:DeleteObject.`,
+ points:['arn:aws:s3:::photos for the bucket','s3:ListBucket goes with the bucket','arn:aws:s3:::photos/* for the objects','An object action, such as s3:GetObject']},
+{k:'pick',skill:'2.1.6',q:`A function checks for a file and creates it if S3 answers 404. For missing files it gets 403, so it never creates them. Reading and writing existing files works. The role allows only <code>s3:GetObject</code> and <code>s3:PutObject</code> on <code>arn:aws:s3:::cache/*</code>. What makes S3 answer 404?`,
+ o:['Allow s3:GetObject on <code>arn:aws:s3:::cache</code> as well','Allow s3:DeleteObject on <code>arn:aws:s3:::cache/*</code>','Remove the bucket policy, so that no Deny can match','Allow s3:ListBucket on <code>arn:aws:s3:::cache</code>'],a:3,
+ why:['GetObject is an object action. On the bucket ARN it matches nothing.','Deleting has nothing to do with this answer.','Nothing says there is a Deny. Existing files can be read.','S3 only says that a key is missing to callers who may list the bucket.']},
+{k:'pick',skill:'2.1.6',q:`A role has one statement: allow <code>s3:PutObject</code> on <code>arn:aws:s3:::invoices</code>. Every upload to the bucket is denied. Why?`,
+ o:['Uploads also need s3:ListBucket on the bucket','The ARN names the bucket, and uploads need the objects','The ARN must contain the account number and Region','A bucket policy must also allow uploads by this role'],a:1,
+ why:['Writing a file does not need the right to list.','PutObject works on objects, so the ARN must end in /*.','S3 bucket ARNs of this kind have neither. The two empty places are normal.','In one account, one Allow is enough. This one just matches nothing.']},
+{k:'pick',skill:'2.1.3',from:'Day 1: which credentials win',q:`On EC2, a program creates its S3 client with an access key written in the code. The server also has a different key in its environment variables, and an instance profile. Which one signs the calls?`,
+ o:['The instance profile, because the program runs on EC2','The key in the environment variables','The key written in the code','The one that AWS last issued'],a:2,
+ why:['It comes last in the chain. The SDK stops long before it.','Environment variables are only used when the code gives nothing.','Credentials given directly to the client always come first. This is why a forgotten key in code is hard to notice.','Age plays no part. Only the place counts.']}
+]},
+11:{
+ask:`You want nobody to delete a table without MFA. You write a Deny for calls where MFA is false. A script with access keys and no MFA still deletes the table. How?`,
+read:`
+<h2>A condition decides when a statement counts</h2>
+<p>A statement has an effect, an action and a resource. A <b>Condition</b> adds "but only if". If the condition is not true, AWS acts as if the statement were not there.</p>
+<pre>"Condition": { "Bool":     { "aws:MultiFactorAuthPresent": "true" } }
+               operator      key                             value</pre>
+<h2>Three keys to know</h2>
+<table><thead><tr><th>Key</th><th>What it tells you</th><th>Operator</th></tr></thead><tbody>
+<tr><td><code>aws:MultiFactorAuthPresent</code></td><td>Was MFA used to get these credentials?</td><td><code>Bool</code></td></tr>
+<tr><td><code>aws:SourceIp</code></td><td>The public IP address the call came from</td><td><code>IpAddress</code></td></tr>
+<tr><td><code>aws:SecureTransport</code></td><td>Did the call use HTTPS?</td><td><code>Bool</code></td></tr></tbody></table>
+<h2>How several conditions combine</h2>
+<ul><li>Different keys: <b>all</b> must be true.</li>
+<li>Several values for one key: <b>one</b> is enough.</li></ul>
+<pre>"Condition": {
+  "Bool":      { "aws:MultiFactorAuthPresent": "true" },
+  "IpAddress": { "aws:SourceIp": ["203.0.113.0/24", "198.51.100.0/24"] }
+}</pre>
+<p>Read it aloud: with MFA, and from the first office or the second office.</p>
+<h2>The missing key</h2>
+<p>Now the script from the question. The key for MFA is not always there:</p>
+<table><thead><tr><th>Caller</th><th>The key is</th></tr></thead><tbody>
+<tr><td>Signed in to the console with MFA</td><td><code>true</code></td></tr>
+<tr><td>Signed in to the console without MFA</td><td><code>false</code></td></tr>
+<tr><td>Long-term access keys</td><td><b>not in the request</b></td></tr></tbody></table>
+<p>A missing key is not "false". It matches nothing. So this Deny does not catch the script:</p>
+<pre>"Effect": "Deny",
+"Condition": { "Bool": { "aws:MultiFactorAuthPresent": "false" } }</pre>
+<p>The fix is one word. <code>IfExists</code> means: if the key is missing, treat the condition as true.</p>
+<pre>"Condition": { "BoolIfExists": { "aws:MultiFactorAuthPresent": "false" } }</pre>
+<p>Now access keys without MFA are denied too. This is what you want, but it also stops every script that uses such keys.</p>
+<details><summary>Stop and think: in an <b>Allow</b> with <code>"Bool": "true"</code>, is a missing key dangerous?</summary><p>No. The condition does not match, so the Allow does not count, and the call stays denied. A missing key is only a hole in a Deny.</p></details>
+<h2>The same trap with IP addresses</h2>
+<p>If a call goes through a VPC endpoint, <code>aws:SourceIp</code> is not in the request. An Allow with <code>IpAddress</code> then stops working. A Deny with <code>NotIpAddress</code>, "deny everyone who is not in the office", matches and blocks the call. When something breaks right after a team adds a VPC endpoint, look here.</p>`,
+keep:`Different keys: all must match. A missing key is not false, so a Deny on MFA needs BoolIfExists.`,
+src:[['Global condition keys, IAM User Guide','https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html'],['Several keys or values in a condition','https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-logic-multiple-context-keys-or-values.html'],['Condition operators and IfExists','https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html'],['Secure API access with MFA','https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa_configure-api-require.html']],
+test:[
+{k:'write',skill:'2.1.2',q:`Without looking: what do <code>aws:SourceIp</code> and <code>aws:SecureTransport</code> check, and how does AWS combine two different keys in one Condition block?`,
+ model:`aws:SourceIp checks the public IP address the call came from. aws:SecureTransport checks if the call used HTTPS. When a block has two different keys, both must be true.`,
+ points:['aws:SourceIp: the public IP address of the caller','aws:SecureTransport: was HTTPS used','Two different keys: both must be true']},
+{k:'pick',skill:'2.1.2',q:`A policy denies <code>dynamodb:DeleteTable</code> with <code>"Bool": {"aws:MultiFactorAuthPresent": "false"}</code>. In a test, console users without MFA are stopped. A cron job with an IAM user's access keys still deletes tables. Which change closes the hole?`,
+ o:['Use BoolIfExists','Change "false" to "true"','Add aws:SecureTransport to the condition','Move the Deny to a permissions boundary'],a:0,
+ why:['With access keys the MFA key is missing. IfExists makes the Deny count in that case.','Then it would deny the people who did use MFA.','Conditions add up, so a second key makes the Deny match less often.','The condition would still not match there. The place is not the problem.']},
+{k:'pick',skill:'2.1.2',q:`The only policy of a support engineer allows <code>ec2:RebootInstances</code>. Its condition asks for <code>aws:MultiFactorAuthPresent</code> to be true and for <code>aws:SourceIp</code> to be in the office range. At home, signed in with MFA, they try a reboot. What happens?`,
+ o:['Allowed, because MFA is the stronger of the two','Allowed, because one of the two is true','Denied, because both must be true','Denied, because MFA works only in the office'],a:2,
+ why:['AWS does not rank conditions.','One is enough only for several values of the same key. These are two keys.','The IP does not match, so the Allow does not count, and nothing else allows it.','MFA was accepted. The IP address is what failed.']},
+{k:'pick',skill:'2.1.5',from:'Day 2: who am I',q:`A policy denies every action on every resource unless the call comes from the office network. A contractor in a café runs <code>aws sts get-caller-identity</code> and then <code>aws s3 ls</code>. What do they see?`,
+ o:['Two errors, because the Deny covers every action','Their identity, then an error','An error, then the list of buckets','Two answers, because reading is never denied'],a:1,
+ why:['The Deny covers it on paper, but this one STS call works anyway.','No policy can block GetCallerIdentity. For S3 the Deny counts, because the IP is outside the range.','It is the other way round.','Reading can be denied like anything else. Only GetCallerIdentity is special.']}
+]},
+12:{
+ask:`Two hundred people share one bucket. Each may open only their own folder. Do you write two hundred policies?`,
+read:`
+<h2>Leave a blank in the policy</h2>
+<p>No. You write one policy with a blank in it, and AWS fills in the blank on every request. The blank is a <b>policy variable</b>:</p>
+<pre>{ "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": ["s3:GetObject", "s3:PutObject"],
+    "Resource": "arn:aws:s3:::team-files/home/\${aws:username}/*"
+  }] }</pre>
+<p>When the IAM user <code>dana</code> calls, AWS reads the resource as <code>home/dana/*</code>. For <code>lee</code> it is <code>home/lee/*</code>. You attach the policy to a group once, and a new person needs no new policy.</p>
+<h2>The list needs it too</h2>
+<p>From Day 10: a list is a question to the bucket, so the folder goes into a condition. Variables work there as well:</p>
+<pre>"Action": "s3:ListBucket",
+"Resource": "arn:aws:s3:::team-files",
+"Condition": { "StringLike": {
+  "s3:prefix": "home/\${aws:username}/*" } }</pre>
+<p>These are the only two places. A variable can stand in <b>Resource</b> and in string comparisons in <b>Condition</b>. In Resource it can replace the last part of the ARN, not the service or the account.</p>
+<h2>The Version line matters</h2>
+<p>Variables came with the policy language <code>2012-10-17</code>. If you leave the <code>Version</code> line out, AWS uses the older language, 2008-10-17. Nothing fails when you save. AWS just looks for a folder that is really called <code>\${aws:username}</code>, with the dollar sign, and everybody is denied.</p>
+<h2>Which variable fits the caller</h2>
+<p><code>aws:username</code> exists only for <b>IAM users</b>. A role session has no user name. If your people sign in through a role, the blank stays empty, and a Resource with an empty variable matches nothing.</p>
+<table><thead><tr><th>Caller</th><th>Use</th></tr></thead><tbody>
+<tr><td>IAM user</td><td><code>\${aws:username}</code></td></tr>
+<tr><td>Role or user with a tag</td><td><code>\${aws:PrincipalTag/team}</code></td></tr></tbody></table>
+<p>The second one reads a tag on the caller. One policy then serves every team: the role tagged <code>team=blue</code> gets <code>blue/*</code>, the role tagged <code>team=red</code> gets <code>red/*</code>. Giving access by tags is called <b>attribute-based access control</b>, ABAC.</p>
+<h2>Work through one</h2>
+<p>A role has the tag <code>team=blue</code>, and its policy allows <code>s3:GetObject</code> on <code>arn:aws:s3:::data/\${aws:PrincipalTag/team}/*</code>.</p>
+<ol><li>It reads <code>data/blue/a.csv</code>. <b>Allowed.</b></li>
+<li>It reads <code>data/red/a.csv</code>. <b>Denied</b>, no statement matches.</li>
+<li>Someone removes the tag. It reads <code>data/blue/a.csv</code>. <b>Denied</b>, the blank is empty.</li></ol>
+<details><summary>Stop and think: who must not be able to change that tag?</summary><p>The people who use the role. Whoever can change the tag can choose the folder. With ABAC, the right to tag is the right to give access.</p></details>`,
+keep:`One policy, one blank: AWS fills in who is calling. It needs Version 2012-10-17, and aws:username exists only for IAM users.`,
+src:[['Policy variables, IAM User Guide','https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html'],['Global condition keys: aws:username, aws:PrincipalTag','https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html'],['ABAC tutorial','https://docs.aws.amazon.com/IAM/latest/UserGuide/tutorial_attribute-based-access-control.html']],
+test:[
+{k:'write',skill:'2.1.2',q:`Without looking: what does a policy variable do, in which two policy elements can it stand, and which line must the policy have?`,
+ model:`AWS replaces the variable with a value from the request, for example the name of the caller, so one policy fits many people. It can stand in Resource and in Condition. The policy needs "Version": "2012-10-17".`,
+ points:['AWS fills it in from the request, for each caller','It can stand in Resource','It can stand in Condition','Version 2012-10-17']},
+{k:'pick',skill:'2.1.2',q:`A new policy gives IAM users access to <code>arn:aws:s3:::docs/\${aws:username}/*</code>. It saves without an error, and every user is denied in their own folder. The user names and folder names match. What do you check first?`,
+ o:['If each user has a tag with the folder name','If the policy has <code>"Version": "2012-10-17"</code>','If the bucket has a trust policy for the users','If the policy is attached to each user and not to a group'],a:1,
+ why:['This policy uses the user name, not a tag.','Without that line, the older language is used, and the variable is read as plain text.','Buckets have no trust policy. Roles do.','A policy on a group works for its users.']},
+{k:'pick',skill:'2.1.2',q:`A company replaces its IAM users with roles that people assume. A policy with <code>\${aws:username}</code> in the Resource worked for years. Now it gives access to nothing. What is the smallest change that keeps one shared policy?`,
+ o:['Write one policy for each role, with the folder name in it','Set the session name of each role to the old user name','Replace the variable with a star, so that it always matches','Tag the roles and use <code>\${aws:PrincipalTag/folder}</code>'],a:3,
+ why:['It works, but it is the many policies you wanted to avoid.','The session name does not fill aws:username. Only IAM users have it.','Then everybody can open every folder.','A role has no user name, but it can have a tag, and one policy can read it.']},
+{k:'pick',skill:'2.1.6',from:'Day 7: policies that only limit',q:`A new role has no policies and must read one bucket in its own account. Four colleagues each suggest one change. Which one is enough?`,
+ o:['An SCP on the account that allows s3:GetObject','A permissions boundary that allows s3:GetObject','An inline policy that allows s3:GetObject','A session policy that allows s3:GetObject'],a:2,
+ why:['An SCP limits an account. It gives nothing to a role.','A boundary is a ceiling. There is still nothing under it.','It is identity-based, so it gives permission. In one account, one Allow is enough.','A session policy can only narrow what the role already has, and it has nothing.']}
+]},
+13:{
+ask:`You build an app for customers. They need to sign up, sign in and reset a password. Who stores the passwords, and what does your app get after a sign-in?`,
+read:`
+<h2>Your customers are not IAM users</h2>
+<p>IAM users and roles are for people and code that work <b>in</b> your AWS account. Your app's customers never touch the account. They need a login for your app, and that is a different thing.</p>
+<p>You could write this yourself: store passwords safely, send codes by email, lock out attackers. Or you use an <b>Amazon Cognito user pool</b>.</p>
+<h2>What a user pool is</h2>
+<p>A user pool is a <b>directory of users plus a sign-in service</b>. It does the parts you do not want to build:</p>
+<ul><li>sign-up, sign-in and password reset</li>
+<li>MFA</li>
+<li>sign-in with Google or Apple, or with a company login over SAML or OIDC</li></ul>
+<p>It also changes who sees the password. Your backend does not. Cognito checks it.</p>
+<h2>What your app gets back</h2>
+<p>After a sign-in, Cognito gives the app <b>tokens</b>. They are JSON Web Tokens, JWTs: signed text that says who the user is. The app sends a token with each request, and your API checks it.</p>
+<ol><li>The user signs in to the user pool.</li>
+<li>The user pool returns tokens to the app.</li>
+<li>The app calls your API with a token.</li>
+<li>Your API checks the token and answers.</li></ol>
+<p>If the user came through Google, step 2 is the same. Your app still gets tokens <b>from the user pool</b>. So your API has to understand only one kind of token.</p>
+<h2>What it does not give you</h2>
+<p>Tokens are not AWS credentials. No S3 or DynamoDB call can be signed with them. For that there is a second part of Cognito with a very similar name, the <b>identity pool</b>, on Day 15.</p>
+<p>For now: <b>user pool</b> = who are you. <b>Identity pool</b> = here are AWS credentials.</p>
+<h2>App clients</h2>
+<p>Each app that uses the pool is registered as an <b>app client</b> and has a client ID. A server can also have a <b>client secret</b>. An app that runs in a browser or on a phone must not have one, because anyone can take the app apart and read it. You choose this when you create the app client, and you <b>cannot change it later</b>.</p>
+<h2>Your own rules: Lambda triggers</h2>
+<p>A user pool can call your Lambda functions at fixed moments:</p>
+<table><thead><tr><th>Trigger</th><th>When</th><th>Used for</th></tr></thead><tbody>
+<tr><td>Pre sign-up</td><td>Before the sign-up is processed</td><td>Accept or reject it</td></tr>
+<tr><td>Post confirmation</td><td>After the user is confirmed</td><td>Send a welcome message</td></tr>
+<tr><td>Pre token generation</td><td>Before tokens are made</td><td>Add or remove claims</td></tr></tbody></table>
+<details><summary>Stop and think: customers sign in and your API runs on API Gateway and Lambda. Do you need an identity pool?</summary><p>No. The app calls your API with a token. The Lambda function uses its own execution role for AWS calls. The customer never needs AWS credentials.</p></details>`,
+keep:`A user pool is the login for your app: it checks the password and returns tokens. Tokens are not AWS credentials.`,
+src:[['What is Amazon Cognito?','https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html'],['App clients','https://docs.aws.amazon.com/cognito/latest/developerguide/user-pool-settings-client-apps.html'],['Lambda triggers','https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-working-with-lambda-triggers.html'],['Sign-in with other identity providers','https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-identity-federation.html']],
+test:[
+{k:'write',skill:'2.1.1',q:`Without looking: what does a Cognito user pool do for your app, what does the app get after a sign-in, and what can it not do with that?`,
+ model:`A user pool is a user directory that handles sign-up and sign-in. After a sign-in the app gets tokens (JWTs) that say who the user is. Tokens are not AWS credentials, so they cannot sign calls to services such as S3.`,
+ points:['A user directory with sign-up and sign-in','The app gets tokens (JWTs)','Tokens are not AWS credentials']},
+{k:'pick',skill:'2.1.1',q:`An internal tool uses a user pool with open sign-up. Only people with an <code>@example.com</code> address may register. Others must be stopped before an account exists. What do you use?`,
+ o:['A post confirmation trigger that deletes other users','An app client secret that only employees know','A pre sign-up Lambda trigger that rejects them','An IAM policy with a condition on the email address'],a:2,
+ why:['It runs after the user is confirmed, so the account already exists.','The secret belongs to an app, not to people.','It runs before the sign-up is processed, and it can refuse it.','App users are not IAM identities, so IAM policies do not see their sign-up.']},
+{k:'pick',skill:'2.1.1',q:`A team made an app client with a client secret, for a server. Now they want to use the same user pool from a web app that runs only in the browser. What should they do?`,
+ o:['Create a second app client, without a secret','Remove the secret from the app client they have','Put the secret into the web app in encrypted form','Create a second user pool and copy the users over'],a:0,
+ why:['One pool can have many app clients. Code in a browser cannot keep a secret, so this one has none.','That setting cannot be changed after the app client is created.','The browser must be able to decrypt it, so the user can too.','The users and the pool are fine. Only the app client is wrong.']},
+{k:'pick',skill:'2.1.3',from:'Day 4: ECS roles',q:`An app on Fargate gets its image from ECR, receives <code>DB_PASSWORD</code> through <code>secrets</code> in the task definition, and calls <code>AdminGetUser</code> on a user pool with the SDK. Which permission belongs on the task role?`,
+ o:['Pulling the image from ECR','Reading the secret with the database password','All three of them','Only <code>cognito-idp:AdminGetUser</code>'],a:3,
+ why:['The agent pulls the image, with the execution role.','A secret named in the task definition is read by the agent, before your code runs.','Two of the three calls are not made by your code.','It is the only one of the three calls that your code makes.']}
+]},
+14:{
+ask:`After a sign-in, Cognito gives your app three tokens. Your API should let the user in. Which one do you send, and what are the other two for?`,
+read:`
+<h2>Three tokens, three jobs</h2>
+<table><thead><tr><th>Token</th><th>Says</th><th>Goes to</th></tr></thead><tbody>
+<tr><td><b>ID token</b></td><td>Who the user is: name, email</td><td>Your app, to show and use</td></tr>
+<tr><td><b>Access token</b></td><td>What the user may do: scopes, groups</td><td>Your API</td></tr>
+<tr><td><b>Refresh token</b></td><td>Nothing you can read</td><td>Back to Cognito, to get new tokens</td></tr></tbody></table>
+<p>The first two are JWTs, and anyone who has them can read them. So put nothing secret in there. The refresh token is encrypted, and only the user pool can read it.</p>
+<h2>How long they live</h2>
+<table><thead><tr><th>Token</th><th>If you change nothing</th><th>You can set</th></tr></thead><tbody>
+<tr><td>ID and access</td><td>1 hour</td><td>5 minutes to 1 day</td></tr>
+<tr><td>Refresh</td><td>30 days</td><td>1 hour to 10 years</td></tr></tbody></table>
+<p>This is why a user stays signed in for weeks, although the access token ends after an hour. The app sends the refresh token to Cognito and gets new ID and access tokens. The user sees nothing.</p>
+<h2>What your API must check</h2>
+<p>Anyone can write text that looks like a token. Never trust one before you check it:</p>
+<ol><li><b>The signature,</b> with the public keys of your user pool.</li>
+<li><b>The time:</b> <code>exp</code> is not over.</li>
+<li><b>The issuer:</b> <code>iss</code> is your user pool.</li>
+<li><b>The app client:</b> <code>client_id</code> in an access token, <code>aud</code> in an ID token.</li>
+<li><b>The kind:</b> <code>token_use</code> says <code>access</code> or <code>id</code>.</li></ol>
+<p>In your own code, use the AWS library <code>aws-jwt-verify</code>. In API Gateway, a Cognito authorizer checks the token for you.</p>
+<h2>The API Gateway detail</h2>
+<p>On a REST API with a Cognito authorizer, one setting decides which token the method expects:</p>
+<ul><li>The method has <b>no scopes</b>: API Gateway expects an <b>ID token</b>.</li>
+<li>The method has <b>scopes</b>: it expects an <b>access token</b> with at least one of them.</li></ul>
+<p>The wrong kind gets <b>401 Unauthorized</b>, although the user is signed in and the token is fresh. A <b>scope</b> is a named right, for example <code>orders/write</code>.</p>
+<p>So the rule for the question above is: the access token is the one made for APIs. The ID token at an API is the special case of a method without scopes.</p>
+<details><summary>Stop and think: you sign a user out everywhere. Your code checks only signature and time. Is the old access token useless now?</summary><p>No. Both checks still pass until it expires, because they never ask Cognito. This is a good reason to keep access tokens short.</p></details>`,
+keep:`ID token: who you are. Access token: what you may do, send it to the API. Refresh token: back to Cognito for new ones.`,
+src:[['User pool tokens','https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-with-identity-providers.html'],['Verify a JSON web token','https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html'],['Refresh tokens','https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-refresh-token.html'],['Quotas: token lifetimes','https://docs.aws.amazon.com/cognito/latest/developerguide/quotas.html'],['REST API with a user pool','https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-enable-cognito-user-pool.html']],
+test:[
+{k:'write',skill:'2.1.2',q:`Without looking: name the three tokens of a user pool, and say in a few words what each one is for.`,
+ model:`The ID token says who the user is. The access token says what the user may do and goes to the API. The refresh token goes back to Cognito to get new ID and access tokens.`,
+ points:['ID token: who the user is','Access token: what the user may do, for the API','Refresh token: gets new tokens from Cognito']},
+{k:'pick',skill:'2.1.2',q:`A method in a REST API has a Cognito authorizer and the scope <code>orders/write</code>. The app sends the ID token it got one minute ago. Every call returns 401. What do you change?`,
+ o:['Send the access token instead','Send the refresh token instead','Raise the lifetime of the ID token','Give the user an IAM role for the API'],a:0,
+ why:['With a scope on the method, API Gateway expects an access token and looks for the scope in it.','The refresh token is for Cognito only.','It is one minute old. Time is not the problem.','This method uses a Cognito authorizer, not IAM.']},
+{k:'pick',skill:'2.1.2',q:`Users complain that a mobile app asks for their password again after every hour. The user pool has its default settings. What should the app do?`,
+ o:['Store the password on the phone and sign in again','Send the expired access token to Cognito for a new one','Use the ID token when the access token has expired','Send the refresh token to Cognito for new tokens'],a:3,
+ why:['Never store the password. A token exists for exactly this.','An expired access token cannot be exchanged.','It has the same one-hour life, and it is not a spare access token.','It lives for 30 days by default, so the user stays signed in.']},
+{k:'pick',skill:'2.1.7',from:'Day 3: role chaining',q:`An ECS task copies files into another account and needs about three hours. It assumes a role there with its task role. How should the code be written?`,
+ o:['Ask for a session of three hours at the start','Ask for one hour, and assume the role again before it ends','Ask for no duration, so that the session has no end','Raise the maximum session of the other role to 12 hours'],a:1,
+ why:['A role that assumes a role is chaining. More than one hour is an error.','One hour is the most you can get, so a long job renews its credentials.','With no duration you get one hour, and then it ends.','Chaining ignores that setting.']}
 ]}
 };

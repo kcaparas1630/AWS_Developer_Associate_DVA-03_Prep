@@ -21,7 +21,7 @@
 - In quiz questions, highlight the qualifier (for example "least operational overhead" or "most cost-effective") only during review, not in the question itself, so I practice spotting it.
 
 ### How these rules are implemented (from 2026-12-27)
-- **Daily page:** `aws-15-minutes/index.html`. Lesson order is `aws-15-minutes/plan.js` (159 concepts). Written lessons are in `aws-15-minutes/days.js` (days 1–7 so far).
+- **Daily page:** `aws-15-minutes/index.html`. Lesson order is `aws-15-minutes/plan.js` (159 concepts). Written lessons are in `aws-15-minutes/days.js` (days 1–14 so far).
 - **Session order:** the next unfinished lesson, then as many more as the learner wants. A "day" in `aws-15-minutes/` is a lesson number, not a calendar day.
 - **Keep at least 14 unread lessons written,** so a good day never runs out.
 - **Pace check on 2027-01-17:** count the `D` lines in `misses.md` `## Done`. Around 65: mid-March holds. Around 45: April. 110 or more: end of January is possible but tight. Report the count and ask before changing `MISSION.md`.
@@ -70,3 +70,4 @@
 - 2026-12-27: The learner switched to 15-minute lessons and added `aws-15-minutes/` (days 1–7 written, built around the 13 open misses). The rules above replace the 30–40 minute cap, challenge-first order and 7-day retest from LR-0004.
 - 2026-12-27: The learner set a flexible pace (one lesson minimum, no daily target) and a mid-March 2027 exam target in `MISSION.md`. See LR-0005.
 - 2026-12-27: The learner found the home page confusing. `index.html` now shows only the daily lesson; everything else sits in the closed "Later" section. Keep it that way: put new links inside "Later".
+- 2026-12-27: Days 8–14 written (trust policies to Cognito tokens), 3 review items added for the D01 and D02 misses. docs.aws.amazon.com was blocked in the session, so facts were checked through web search results limited to that site, not by opening the pages. No new challenge: challenges 1–3 are not in Done yet.
