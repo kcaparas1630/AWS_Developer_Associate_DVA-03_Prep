@@ -1,53 +1,47 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DVA-C03 course</title><link rel="stylesheet" href="assets/style.css"></head>
+<title>DVA-C03 course</title><link rel="stylesheet" href="assets/style.css">
+<style>
+.start { font-size: 1.15rem; padding: .8rem 1.4rem; margin: .6rem 0 1rem; }
+.later { margin-top: 3rem; border-top: 1px solid var(--rule); padding-top: 1rem; }
+.later summary { cursor: pointer; font-family: var(--sans); color: var(--muted); }
+</style></head>
 <body><main>
 <div class="crumbs">AWS Certified Developer – Associate</div>
-<h1>DVA-C03 in 8 weeks</h1>
-<p class="subtitle">Your workspace: lessons, labs, quizzes and mock exams, mapped to the official exam guide.</p>
-<div class="meta"><span>65 questions · 130 min · pass 720/1000 · $150</span><span>Exam version live since Dec 1, 2026</span></div>
+<h1>AWS in 15 minutes</h1>
+<p><a class="btn start" href="aws-15-minutes/index.html">Open today's lesson</a></p>
+<p>One lesson is enough. Do more if you feel like it. If you missed days, open the next one.</p>
+<p>When you finish, tell Claude which days you did and paste any miss lines.</p>
 
-<h2>Open this each day</h2>
-<div class="callout">
-<p><a href="aws-15-minutes/index.html"><strong>AWS in 15 minutes: today's lesson</strong></a></p>
-<p>One concept: 10 minutes reading, 5 minutes testing. One is enough on a busy day. Do more when you feel like it. If you missed days, open the next lesson. There is nothing to catch up on.</p>
-</div>
-
-<h2>Everything else</h2>
-<ul>
-  <li><a href="reference/roadmap.html"><strong>Roadmap</strong></a>: the 8-week plan, week by week.</li>
-  <li><a href="review.html"><strong>Spaced review</strong></a>: optional. Built from <code>misses.md</code>, where you log misses and finished work.</li>
-  <li><a href="challenges/index.html"><strong>Challenges</strong></a>: hands-on tasks, at most one a day. They don't block the next lesson.</li>
-  <li><a href="mock-exams/mock-exam-01.html"><strong>Mock Exam 1</strong></a>: 65 questions, timed. Best taken at the end of Week 4.</li>
-</ul>
-
-<h2>Reference</h2>
-<ul>
-  <li><a href="reference/glossary.html">Glossary</a></li>
-  <li><a href="reference/dva-c03-exam-guide.md">Official exam guide: every task and skill (Markdown)</a></li>
-  <li><a href="RESOURCES.md">Resources</a> · <a href="MISSION.md">Mission</a></li>
-</ul>
-
-<h2>Earlier lessons</h2>
-<ol>
-  <li><a href="lessons/0001-how-code-gets-aws-credentials.html">How your code gets AWS credentials</a> <span class="tag">2.1.3 · 2.1.5 · 2.1.7</span></li>
-  <li><a href="lessons/0002a-policy-shape-and-evaluation.html">2a · Policy shape and evaluation logic</a> <span class="tag">2.1.2 · 2.1.6</span></li>
-  <li><a href="lessons/0002b-exam-traps-and-lab.html">2b · IAM exam traps and the guided lab</a> <span class="tag">2.1.2 · 2.1.6</span></li>
-</ol>
-
+<details class="later"><summary>Later (you don't need this yet)</summary>
 <h2>Hands-on challenges</h2>
-<p>10–20 minute tasks in your own account, done from memory and self-graded. At most one a day. <a href="challenges/index.html">All challenges →</a></p>
+<p>10–20 minute tasks in your own account, at most one a day. They don't block the next lesson. <a href="challenges/index.html">All challenges →</a></p>
 <ul>
-  <li><a href="challenges/01-chain-reaction.html">1 · Chain reaction</a> <span class="tag">after L2a</span></li>
-  <li><a href="challenges/02-two-doors.html">2 · Two doors</a> <span class="tag">after L2a</span></li>
-  <li><a href="challenges/03-three-outcomes.html">3 · Three outcomes</a> <span class="tag">after L2b</span></li>
+  <li><a href="challenges/01-chain-reaction.html">1 · Chain reaction</a></li>
+  <li><a href="challenges/02-two-doors.html">2 · Two doors</a></li>
+  <li><a href="challenges/03-three-outcomes.html">3 · Three outcomes</a></li>
 </ul>
 
 <h2>Mock exams</h2>
 <ul>
-  <li><a href="mock-exams/mock-exam-01.html">Mock Exam 1</a>: all 4 domains, weighted like the real exam (20 / 17 / 14 / 14)</li>
-  <li>Mock Exam 2: written when you reach Week 7</li>
-  <li>Mock Exam 3: written when you reach Week 8</li>
+  <li><a href="mock-exams/mock-exam-01.html">Mock Exam 1</a>: 65 questions, timed, all 4 domains</li>
+  <li>Mock Exams 2 and 3: not written yet</li>
 </ul>
-<div class="callout ask"><p>Your teacher is Claude in this repo. To continue, run <code>/teach</code> and say where you are, e.g. "Done lesson 2a, misses are in misses.md".</p></div>
+
+<h2>Earlier lessons</h2>
+<ul>
+  <li><a href="lessons/0001-how-code-gets-aws-credentials.html">1 · How your code gets AWS credentials</a></li>
+  <li><a href="lessons/0002a-policy-shape-and-evaluation.html">2a · Policy shape and evaluation logic</a></li>
+  <li><a href="lessons/0002b-exam-traps-and-lab.html">2b · IAM exam traps and the guided lab</a></li>
+</ul>
+
+<h2>Reference</h2>
+<ul>
+  <li><a href="review.html">Spaced review</a>: optional, built from <code>misses.md</code></li>
+  <li><a href="reference/glossary.html">Glossary</a></li>
+  <li><a href="reference/dva-c03-exam-guide.md">Official exam guide (Markdown)</a></li>
+  <li><a href="reference/roadmap.html">Old 8-week roadmap</a>: replaced by the daily lessons</li>
+  <li><a href="RESOURCES.md">Resources</a> · <a href="MISSION.md">Mission</a></li>
+</ul>
+</details>
 </main></body></html>

@@ -69,3 +69,4 @@
 - 2026-12-15: The learner changed the setup: lessons capped at 30–40 min (Lesson 2 split into 2a and 2b), no locking or timer, one log file (`misses.md`), challenges as the main practice, and the retention experiment reduced to a 7-day cold retest with no metrics. L2's build lab became Challenge 3. Spaced review moved to `review.html`. See LR-0004.
 - 2026-12-27: The learner switched to 15-minute lessons and added `aws-15-minutes/` (days 1–7 written, built around the 13 open misses). The rules above replace the 30–40 minute cap, challenge-first order and 7-day retest from LR-0004.
 - 2026-12-27: The learner set a flexible pace (one lesson minimum, no daily target) and a mid-March 2027 exam target in `MISSION.md`. See LR-0005.
+- 2026-12-27: The learner found the home page confusing. `index.html` now shows only the daily lesson; everything else sits in the closed "Later" section. Keep it that way: put new links inside "Later".
