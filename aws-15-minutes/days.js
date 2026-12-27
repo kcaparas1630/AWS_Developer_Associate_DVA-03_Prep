@@ -661,7 +661,7 @@ read:`
 <li><b>The issuer:</b> <code>iss</code> is your user pool.</li>
 <li><b>The app client:</b> <code>client_id</code> in an access token, <code>aud</code> in an ID token.</li>
 <li><b>The kind:</b> <code>token_use</code> says <code>access</code> or <code>id</code>.</li></ol>
-<p>In your own code, use the AWS library <code>aws-jwt-verify</code>. In API Gateway, a Cognito authorizer checks the token for you.</p>
+<p>In Node.js, use the AWS library <code>aws-jwt-verify</code>. In API Gateway, a Cognito authorizer checks the token for you.</p>
 <h2>The API Gateway detail</h2>
 <p>On a REST API with a Cognito authorizer, one setting decides which token the method expects:</p>
 <ul><li>The method has <b>no scopes</b>: API Gateway expects an <b>ID token</b>.</li>
@@ -670,7 +670,7 @@ read:`
 <p>So the rule for the question above is: the access token is the one made for APIs. The ID token at an API is the special case of a method without scopes.</p>
 <details><summary>Stop and think: you sign a user out everywhere. Your code checks only signature and time. Is the old access token useless now?</summary><p>No. Both checks still pass until it expires, because they never ask Cognito. This is a good reason to keep access tokens short.</p></details>`,
 keep:`ID token: who you are. Access token: what you may do, send it to the API. Refresh token: back to Cognito for new ones.`,
-src:[['User pool tokens','https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-with-identity-providers.html'],['Verify a JSON web token','https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html'],['Refresh tokens','https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-refresh-token.html'],['Quotas: token lifetimes','https://docs.aws.amazon.com/cognito/latest/developerguide/quotas.html'],['REST API with a user pool','https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-enable-cognito-user-pool.html']],
+src:[['User pool tokens','https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-with-identity-providers.html'],['Verify a JSON web token','https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html'],['Refresh tokens','https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-refresh-token.html'],['App client settings: default token lifetimes','https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_UserPoolClientType.html'],['Quotas: token lifetimes','https://docs.aws.amazon.com/cognito/latest/developerguide/quotas.html'],['REST API with a user pool','https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-enable-cognito-user-pool.html']],
 test:[
 {k:'write',skill:'2.1.2',q:`Without looking: name the three tokens of a user pool, and say in a few words what each one is for.`,
  model:`The ID token says who the user is. The access token says what the user may do and goes to the API. The refresh token goes back to Cognito to get new ID and access tokens.`,
