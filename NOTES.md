@@ -7,48 +7,53 @@
 
 ## How I want lessons built
 
-- Cap every lesson at 30 to 40 minutes. If a topic needs more, split it into two lessons (e.g. 2a and 2b), each with its own quiz.
-- Split every lesson into 3 or 4 short sections. Before each section, give me 2 or 3 questions that the section answers.
-- End each section with a closed-book recall checkpoint: I answer those questions in writing from memory before moving on. Show me what I missed and why.
+- One concept per lesson: 10 minutes reading, 5 minutes testing. If a concept needs more, split it into two lessons.
+- Never reuse a question. An idea can come back, but always with a new question.
+- If I miss days, I open the next lesson. Nothing to catch up on.
+- Challenges get their own day. They don't block the next lesson.
+- Open each lesson with one question that the reading answers.
+- After the reading, test me closed-book, including at least one answer written from memory. Show me what I missed and why.
 - If I stop asking questions or rush partway through, treat it as a signal to run a recall checkpoint, not to push ahead or suggest a break.
-- For hands-on topics, end the lesson with a "build from memory" lab: I do the task in the AWS console or CLI without the guide open, then grade myself against a checklist.
+- For hands-on topics, give me a "build from memory" lab as a challenge on its own day: I do the task in the AWS console or CLI without the guide open, then grade myself against a checklist.
 - Ask me to explain why each step exists in my own words, not just to repeat the steps.
-- Record every missed quiz or checkpoint question in `misses.md`, and bring it back two days later without hints before starting new material.
+- Record every missed quiz or checkpoint question in `misses.md`, and bring the idea back at least two days later with a new question and no hints. It never holds up the next lesson.
 - In quiz questions, highlight the qualifier (for example "least operational overhead" or "most cost-effective") only during review, not in the question itself, so I practice spotting it.
-- Challenges are the main practice. After every lesson, the next study session starts with a challenge, not a new lesson.
 
-### How these rules are implemented (from 2026-12-15)
-- **Session order:** spaced review (`review.html`) → a challenge if the last session was a lesson, otherwise the next lesson. Current path: L1 → L2a → C01 + C02 → L2b → C03 → L3 → challenge → …
-- **Lesson shape (30–40 min):** "How this lesson works" note → 2–4 sections, each opening with "This section answers" questions and ending in a closed-book checkpoint → 6-question quiz → "When you finish". Templates: `lessons/0002a-*.html` (concepts) and `lessons/0002b-*.html` (traps + guided lab).
-- **Build-from-memory labs live in challenges.** A lesson's guided lab is rebuilt from memory as the challenge that opens the next session (L2b's lab → Challenge 3). This keeps lessons within 40 minutes and still meets the build-from-memory rule.
-- **Components:** `assets/lesson.js` provides `Checkpoint`, `WhyPrompt` and `BuildLab`; `assets/quiz.js` provides the quiz.
+### How these rules are implemented (from 2026-12-27)
+- **Daily page:** `aws-15-minutes/index.html`. Lesson order is `aws-15-minutes/plan.js` (159 concepts). Written lessons are in `aws-15-minutes/days.js` (days 1–7 so far).
+- **Session order:** the next unfinished day, and nothing before it. Spaced review (`review.html`) and challenges are optional extras and never a gate.
+- **Lesson shape (15 min):** one question before reading (`ask`) → one concept (`read`) → one line to remember (`keep`) → sources (`src`) → 4 test questions: 1 written from memory, 3 single-choice, at least one of them a new question on an earlier idea (`from`; day 1 uses Lesson 1). Copy the format of the existing days.
+- **Before adding a question,** check it against `days.js`, `lessons/`, `challenges/`, `mock-exams/` and `reviews/current.js`, including its git history. New wording alone is not enough: change the situation or what is asked.
+- **Answers are saved in the browser only.** The repo copy uses localStorage, so Claude and the nightly task can't see them. `misses.md` is how they learn what was finished and missed.
+- **Earlier lessons** (`lessons/`, L1, L2a, L2b) stay as they are for reference. They are no longer the template or the path.
+- **Build-from-memory labs live in challenges,** on their own day.
+- **Components for earlier lessons, challenges and review:** `assets/lesson.js` provides `Checkpoint`, `WhyPrompt` and `BuildLab`; `assets/quiz.js` provides the quiz.
   - No section locking and no timer. The learner hides the section themselves; the checkpoint has an optional "Hide the section above" button that does nothing unless clicked.
   - Checkpoints keep self-ticked key points, and every missed point shows "Why it matters".
-  - Checkpoints, quizzes (first full attempt, via the `lesson` option) and build labs print ready-made `misses.md` lines. Page label comes from `<body data-label="L2a">`.
+  - Checkpoints, quizzes (first full attempt, via the `lesson` option) and build labs print ready-made `misses.md` lines. Page label comes from `<body data-label="L2a">`. The daily page prints its own lines, labelled `D01`, `D02`, ….
   - Guided lab steps carry "Why does this step exist?" boxes.
-- Quiz stems write qualifiers in plain lowercase, with no caps or bold. Each question's `qualifier` field is highlighted only after answering, in lessons and in mock exam review.
+- Quiz stems write qualifiers in plain lowercase, with no caps or bold. Each question's `qualifier` field is highlighted only after answering, in the earlier lessons and in mock exam review. The daily page has no qualifier highlighting yet.
 - **Logging: one file, `misses.md`.**
   - `## Misses`: one line per miss, `- date | lesson | question`. Recalled in a review → delete the line. Missed again → change its date to today.
-  - `## Done`: one line per finished lesson or challenge, `- date | L2a`, even with zero misses. This is the only completion signal Claude and the nightly task use.
+  - `## Done`: one line per finished lesson or challenge, `- date | D01` (or `L2a`, `C01`), even with zero misses. This is the only completion signal Claude and the nightly task use.
   - No results box, no PROGRESS.md.
-- **Spaced review reads `misses.md` only.** `review.html` loads `reviews/current.js` (`window.REVIEW`), which Claude regenerates from `## Misses` whenever that section changes: one item per line, the question reworded so it can't be answered from memory of the options, with a model answer and key points. A line is due 2 days after its date.
+- **Spaced review reads `misses.md` only.** `review.html` loads `reviews/current.js` (`window.REVIEW`), which Claude regenerates from `## Misses` whenever that section changes: one item per line, a new question on the same idea (never one used before), with a model answer and key points. A line is due 2 days after its date.
 - **Learning records** are only for real changes in how the learner learns (method, format, pacing). Not for individual misses.
 - In chat: if the learner rushes or goes quiet, run a short written recall checkpoint on the current section before moving on.
 
-### Hands-on challenges (main practice)
+### Hands-on challenges
 - Format: `challenges/NN-*.html`, built on BuildLab. A goal-only task of 10–20 minutes, done in their own account from memory. Allowed: `aws … help`.
   - Self-graded checklist of steps, each with a "why".
   - Reference solution shown only after grading. Missed steps print `misses.md` lines.
 - Every challenge interleaves 2 or more earlier lessons and deliberately hits logged misses.
-- One new challenge per completed lesson, written for the session right after it.
+- Each challenge gets its own day. An unfinished challenge never blocks the next lesson.
 
 ## Retention practice
-- **7-day cold retest:** retake each lesson's quiz 7 days after the first attempt, without re-reading. It is practice only: misses go into `misses.md` like any other miss. No comparison metrics are kept.
-- Retest dates: L1 on 2026-12-21; each later lesson 7 days after its first attempt.
+- **New questions on the same ideas** replace the 7-day retest of the same quiz. They come inside later lessons' tests, so there are no retest dates and nothing to catch up on. Misses go into `misses.md` like any other miss. No comparison metrics are kept.
 
 ## Working notes
 - Curriculum backbone: `reference/dva-c03-exam-guide.md` (official task statements, verbatim). Every lesson is tagged with skill IDs (for example 2.1.3).
-- 8-week plan in `reference/roadmap.html`. Update lesson status there as lessons are built.
+- `reference/roadmap.html` is the earlier 8-week plan. It still describes the old rules (30–40 min lessons, challenge first, 7-day retest). `aws-15-minutes/plan.js` is now the lesson order.
 - Lesson quizzes use `assets/quiz.js` and mocks use `assets/exam.js`. Both use the same question schema.
 - Mock exam 1 is written. Recommended timing: end of Week 4 as a midpoint check. It can also be taken now as a baseline (expect a low score).
 - Mock exams 2 and 3 are still to be written, with fresh questions only and no reuse from mock 1.
@@ -58,3 +63,4 @@
 - 2026-12-15: The learner set new lesson-building rules (above). Lesson 2 was rebuilt in the new format.
 - 2026-12-15: Added hands-on challenges 1 (role chaining + GetCallerIdentity under deny) and 2 (bucket-policy-only access + identity-side explicit deny).
 - 2026-12-15: The learner changed the setup: lessons capped at 30–40 min (Lesson 2 split into 2a and 2b), no locking or timer, one log file (`misses.md`), challenges as the main practice, and the retention experiment reduced to a 7-day cold retest with no metrics. L2's build lab became Challenge 3. Spaced review moved to `review.html`. See LR-0004.
+- 2026-12-27: The learner switched to 15-minute lessons and added `aws-15-minutes/` (days 1–7 written, built around the 13 open misses). The rules above replace the 30–40 minute cap, challenge-first order and 7-day retest from LR-0004. `MISSION.md` still has the old date and hours until the learner gives new ones.
