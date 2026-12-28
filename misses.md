@@ -23,8 +23,17 @@ Spaced reviews are built from this file only (`review.html`). Each miss comes ba
 - 2026-12-26 | D01 | A container on ECS has a task role with the right permissions. Someone also left AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY in the container's environment after a test. Which credentials does the SDK use?
 - 2026-12-26 | D02 | A policy with "Effect": "Deny", "Action": "sts:*", "Resource": "*" is attached to a role. Code running as that role calls GetCallerIdentity, then AssumeRole on another role. What happens?
 - 2026-12-26 | D02 | The output shows arn:aws:sts::111122223333:assumed-role/orders-api/i-0abc. A call was denied. Where do you look for the missing permission?
+- 2026-12-27 | D04 | The same app uses its task role to assume a role in another account, with DurationSeconds=10800. The target role has a maximum of 6 hours. What happens?
+- 2026-12-27 | D06 | A Lambda function in account 1111 sends messages to an SQS queue in account 2222. Its execution role allows sqs:SendMessage on that queue. Every send is denied, and there is no Deny anywhere. What is missing?
+- 2026-12-27 | D06 | Which of these policies contains a Principal element?
 
 ## Done
 One line per finished lesson or challenge, even with zero misses: `- date | L2a` or `- date | C01`. This is how Claude knows what to prepare next.
 
 - 2026-12-14 | L1
+- 2026-12-26 | D01
+- 2026-12-26 | D02
+- 2026-12-27 | D03
+- 2026-12-27 | D04
+- 2026-12-27 | D05
+- 2026-12-27 | D06
