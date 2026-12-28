@@ -684,5 +684,277 @@ test:[
 {k:'pick',skill:'2.1.7',from:'Day 3: role chaining',q:`An ECS task copies files into another account and needs about three hours. It assumes a role there with its task role. How should the code be written?`,
  o:['Ask for a session of three hours at the start','Ask for one hour, and assume the role again before it ends','Ask for no duration, so that the session has no end','Raise the maximum session of the other role to 12 hours'],a:1,
  why:['A role that assumes a role is chaining. More than one hour is an error.','One hour is the most you can get, so a long job renews its credentials.','With no duration you get one hour, and then it ends.','Chaining ignores that setting.']}
+]},
+15:{
+ask:`A user is signed in to your photo app and wants to upload a picture straight to S3. The app holds tokens from your user pool. S3 does not accept them. What is missing between the two?`,
+read:`
+<h2>A token is not a signature</h2>
+<p>S3 wants a signed request, and signing needs AWS credentials. Your user has tokens. Something must take the token and give back credentials. That is a <b>Cognito identity pool</b>.</p>
+<h2>The exchange</h2>
+<ol><li>The user signs in to the user pool. The app gets tokens.</li>
+<li>The app sends the <b>ID token</b> to the identity pool.</li>
+<li>The identity pool checks it and picks an <b>IAM role</b>.</li>
+<li>The app gets <b>temporary credentials</b> for that role: key ID, secret key and session token.</li>
+<li>The app signs its S3 call with all three.</li></ol>
+<p>In the normal flow, which AWS calls the enhanced flow, these credentials last one hour. The SDK makes two calls for you: <code>GetId</code>, then <code>GetCredentialsForIdentity</code>.</p>
+<h2>The role decides what the user can do</h2>
+<p>An identity pool can have two default roles:</p>
+<table><thead><tr><th>Role</th><th>For</th><th>Give it</th></tr></thead><tbody>
+<tr><td>Authenticated</td><td>Users who signed in</td><td>What the app needs</td></tr>
+<tr><td>Unauthenticated</td><td>Guests, if you allow them</td><td>Very little</td></tr></tbody></table>
+<p>A guest sends no token. This is how an app can show something from AWS before anyone signs in.</p>
+<p>These are ordinary IAM roles. The permissions policy says what the user can do. The trust policy lets in <code>cognito-identity.amazonaws.com</code>, but only for <b>your</b> identity pool.</p>
+<h2>One role, many users</h2>
+<p>All signed-in users share one role. How does each get only their own folder? With a policy variable, as on Day 12. App users are not IAM users, so <code>aws:username</code> is empty. Use the user's identity ID:</p>
+<pre>"Action": "s3:PutObject",
+"Resource": "arn:aws:s3:::photos/\${cognito-identity.amazonaws.com:sub}/*"</pre>
+<p>Careful: this <code>sub</code> is the ID in the <b>identity pool</b>. It is not the <code>sub</code> in the user pool's token.</p>
+<h2>Do you need both pools?</h2>
+<table><thead><tr><th>Your app needs</th><th>Use</th></tr></thead><tbody>
+<tr><td>Sign-in, and calls to your own API</td><td>User pool</td></tr>
+<tr><td>Direct calls to S3 or DynamoDB from the app</td><td>Identity pool</td></tr>
+<tr><td>Sign-in, then direct calls to AWS</td><td>Both, in this order</td></tr></tbody></table>
+<p>The identity pool does not store passwords. It accepts proof from someone else: a user pool, Google, Apple, or a company login with SAML or OIDC.</p>
+<details><summary>Stop and think: a signed-in user gets AccessDenied on an upload. Do you look in the user pool?</summary><p>No. The user has credentials, so the exchange worked. Look at the IAM role that the identity pool gave them.</p></details>`,
+keep:`User pool: who are you, here are tokens. Identity pool: give me a token, here are temporary AWS credentials for a role.`,
+src:[['Amazon Cognito identity pools','https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-identity.html'],['Identity pools authentication flow','https://docs.aws.amazon.com/cognito/latest/developerguide/authentication-flow.html'],['IAM roles for identity pools','https://docs.aws.amazon.com/cognito/latest/developerguide/iam-roles.html'],['Access AWS services after sign-in','https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-integrating-user-pools-with-identity-pools.html'],['S3 example policy with the Cognito identity ID','https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_examples_s3_cognito-bucket.html']],
+test:[
+{k:'write',skill:'2.1.1',q:`Without looking: what does a signed-in app send to an identity pool, what does it get back, and what decides which AWS calls the user can then make?`,
+ model:`The app sends a token, for example the ID token from a user pool. It gets temporary AWS credentials: an access key ID, a secret key and a session token. They belong to an IAM role, and the permissions of that role decide what the user can do.`,
+ points:['It sends a token from the sign-in, such as the ID token','It gets temporary AWS credentials','They have three parts, with a session token','The IAM role decides what the user can do']},
+{k:'pick',skill:'2.1.1',q:`A museum app loads pictures directly from S3 with the AWS SDK. Visitors must see them without an account. Members sign in and can also save notes to DynamoDB. How do visitors get credentials?`,
+ o:['From one user pool account that all visitors share','From an IAM user with read access, built into the app','From an app client that was made without a client secret','From the identity pool, with a read-only guest role'],a:3,
+ why:['That still gives tokens, not AWS credentials, and everybody would share one account.','Anyone can take the keys out of the app, and they do not expire.','An app client is used for sign-in. It does not give AWS credentials.','Guest access gives temporary credentials without a sign-in, for a role with very few rights.']},
+{k:'pick',skill:'2.1.3',q:`A shop app lets guests browse and signed-in users upload reviews to S3. A user signs in without a problem, but the upload is denied. The app logs its identity: <code>assumed-role/shop-guest/...</code>. What is the most likely mistake?`,
+ o:['The bucket has no policy that names the user','The app asked for credentials without the user\'s token','The user pool has no Lambda trigger for uploads','The credentials were made without a session token'],a:1,
+ why:['In one account the role\'s own policy is enough. And the app is on the wrong role.','No token means guest. The name after assumed-role shows which role you really have.','Triggers run at sign-up and sign-in. They do not decide about S3.','Then the call would be rejected as invalid, and the identity could not be shown.']},
+{k:'pick',skill:'2.1.2',from:'Day 12: policy variables',q:`All signed-in users of an app get the same role from an identity pool. Each user may write only to their own folder. Which Resource does that?`,
+ o:['<code>arn:aws:s3:::notes/\${cognito-identity.amazonaws.com:sub}/*</code>','<code>arn:aws:s3:::notes/\${cognito-identity.amazonaws.com:aud}/*</code>','<code>arn:aws:s3:::notes/\${aws:username}/*</code>','<code>arn:aws:s3:::notes/users/*</code>'],a:0,
+ why:['sub is the identity ID, and it is different for every user.','aud is the ID of the identity pool. It is the same for everybody, so they all share one folder.','Only IAM users have a user name. Here the blank stays empty and nothing matches.','Every user can write to every folder under users.']}
+]},
+16:{
+ask:`A company has 3,000 employees in its own directory. Some of them need AWS. Nobody wants to create IAM users, and the directory will never hand over a password. How can AWS trust these people?`,
+read:`
+<h2>Let someone else check the login</h2>
+<p><b>Federation</b> means that AWS does not check who you are. It trusts another system that does. That system is the <b>identity provider</b>, IdP: a company directory, Google, or GitHub.</p>
+<p>The person signs in there, as always. The provider hands out a signed proof. AWS accepts the proof and gives temporary credentials for a role. No IAM user is needed, and AWS never sees the password.</p>
+<h2>Two languages for the proof</h2>
+<table><thead><tr><th></th><th>SAML 2.0</th><th>Web identity (OIDC)</th></tr></thead><tbody>
+<tr><td>Typical provider</td><td>Company directory, such as AD FS</td><td>Google, GitHub Actions</td></tr>
+<tr><td>The proof is</td><td>An assertion, in XML</td><td>A token, a JWT</td></tr>
+<tr><td>STS call</td><td><code>AssumeRoleWithSAML</code></td><td><code>AssumeRoleWithWebIdentity</code></td></tr></tbody></table>
+<p>These two calls are special: you need <b>no AWS credentials</b> to make them. The proof takes their place. Plain <code>AssumeRole</code> is for callers who already have credentials.</p>
+<h2>What you set up once</h2>
+<ol><li>In IAM, create an <b>identity provider</b>. It tells AWS whose proofs to believe.</li>
+<li>Create a role. Its <b>trust policy</b> names that provider as <code>Federated</code>.</li></ol>
+<pre>"Principal": { "Federated":
+  "arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com" },
+"Action": "sts:AssumeRoleWithWebIdentity",
+"Condition": { "StringEquals": {
+  "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+  "token.actions.githubusercontent.com:sub":
+    "repo:my-org/shop:ref:refs/heads/main" } }</pre>
+<p>Read the condition. GitHub signs tokens for everybody who uses GitHub. Without <code>sub</code>, a stranger's repository could ask for your role. So you name your own repository and branch.</p>
+<h2>How long it lasts</h2>
+<p>One hour if you say nothing, or longer, up to the role's maximum session. The caller had no role before, so this is not role chaining. If that session then assumes a <b>second</b> role, it is.</p>
+<h2>Which service for whom</h2>
+<table><thead><tr><th>Who needs access</th><th>Use</th></tr></thead><tbody>
+<tr><td>Employees, in many AWS accounts</td><td>IAM Identity Center</td></tr>
+<tr><td>A pipeline outside AWS, such as GitHub Actions</td><td>IAM with an OIDC provider</td></tr>
+<tr><td>Customers of your app</td><td>Cognito</td></tr></tbody></table>
+<p>Cognito uses the same idea inside. On Day 15, the identity pool called <code>AssumeRoleWithWebIdentity</code> for you.</p>
+<details><summary>Stop and think: an employee leaves the company. What must you change in AWS?</summary><p>Nothing. Their account in the directory is closed, so there is no new proof and no new session. A session that is already open ends by itself.</p></details>`,
+keep:`The provider checks the login and signs a proof. STS swaps the proof for a role: SAML for company logins, web identity for OIDC tokens.`,
+src:[['Identity providers and federation','https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers.html'],['SAML 2.0 federation','https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_saml.html'],['OIDC federation','https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_oidc.html'],['AssumeRoleWithWebIdentity','https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRoleWithWebIdentity.html'],['AssumeRoleWithSAML','https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRoleWithSAML.html'],['Role for an OIDC provider, with GitHub','https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-idp_oidc.html']],
+test:[
+{k:'write',skill:'2.1.1',q:`Without looking: explain federation in your own words. Who checks the login, what does AWS receive, what does it give back, and which policy must name the provider?`,
+ model:`An identity provider outside AWS checks the login. AWS receives a signed proof, a SAML assertion or an OIDC token. STS gives back temporary credentials for a role. The trust policy of that role must name the provider.`,
+ points:['The identity provider checks the login, not AWS','AWS receives a signed proof (assertion or token)','It gives temporary credentials for a role','The role\'s trust policy names the provider']},
+{k:'pick',skill:'2.1.1',q:`A GitHub Actions workflow deploys to AWS with an access key that is stored as a GitHub secret. Security wants no long-term AWS keys outside AWS. What should replace the key?`,
+ o:['A role that trusts GitHub\'s OIDC provider for this repository','A Cognito user pool with one user for the workflow','A new IAM user whose key is rotated every week','A session token that is stored next to the key'],a:0,
+ why:['The workflow shows a GitHub token and gets temporary credentials for the role. Nothing is stored.','A user pool gives tokens for your app, not AWS credentials.','A key that changes is still a long-term key outside AWS.','A session token belongs to temporary credentials. It cannot be added to a long-term key.']},
+{k:'pick',skill:'2.1.1',q:`Employees use a desktop tool that must write to S3. The company directory speaks SAML and has already given the tool an assertion for the user. The tool has no AWS credentials. Which call does it make next?`,
+ o:['<code>AssumeRole</code>','<code>GetSessionToken</code>','<code>AssumeRoleWithSAML</code>','<code>AssumeRoleWithWebIdentity</code>'],a:2,
+ why:['It must be signed with AWS credentials, and the tool has none.','This is for an IAM user who already has keys.','It takes the assertion as proof and needs no AWS credentials.','It takes an OIDC token, not a SAML assertion.']},
+{k:'pick',skill:'2.1.7',from:'Day 3: role chaining',q:`A pipeline uses its GitHub token to get role <code>build</code> for 2 hours. With those credentials it assumes role <code>release</code>, also for 2 hours. Both roles have a maximum session of 4 hours. What happens?`,
+ o:['Both calls work, because 2 is less than 4','The first call works and the second fails','The first call fails, and so nothing else runs','Both calls work, but the second session is cut to 1 hour'],a:1,
+ why:['That is true for the first call only. The second one is role to role.','The first caller had no role, so the role\'s maximum counts. The second call is chaining, and more than one hour is an error.','A token is not a role. The first call may use the full maximum of the role.','AWS does not shorten the session. It refuses the call.']}
+]},
+17:{
+ask:`Your function opens a database connection. Some requests take 900 ms and most take 40 ms, with the same code and the same input. What is different about the slow ones?`,
+read:`
+<h2>Your code needs a place to run</h2>
+<p>Before Lambda can run your function, it prepares an <b>execution environment</b>: a small, isolated place with your code, the runtime and your settings. This costs time, so Lambda keeps the environment and uses it again.</p>
+<p>So there are two phases:</p>
+<table><thead><tr><th>Phase</th><th>What runs</th><th>How often</th></tr></thead><tbody>
+<tr><td><b>Init</b></td><td>Code <b>outside</b> the handler</td><td>Once per environment</td></tr>
+<tr><td><b>Invoke</b></td><td>The <b>handler</b></td><td>On every request</td></tr></tbody></table>
+<p>A request that must wait for Init is a <b>cold start</b>. A request that finds a ready environment is a <b>warm start</b>. You also pay for the time of a cold start.</p>
+<h2>Put the slow part outside</h2>
+<pre>import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+const db = new DynamoDBClient({});       // Init: once
+
+export const handler = async (event) =&gt; {
+  const orderId = event.orderId;         // Invoke: every time
+  // ... use db
+};</pre>
+<p>SDK clients, database connections and settings go outside. Everything that belongs to one request stays inside.</p>
+<h2>What stays between two requests</h2>
+<p>After a request, Lambda freezes the environment. When the next request comes, it wakes up as it was:</p>
+<ul><li>variables outside the handler keep their values</li>
+<li>files in <code>/tmp</code> are still there</li></ul>
+<p>This is useful for a cache and dangerous for user data. If you keep one user's data in a variable outside the handler, the next user may get it.</p>
+<h2>What you cannot count on</h2>
+<ol><li><b>It may be a different environment.</b> One environment works on one request at a time. Five requests at once need five environments, and they share no memory.</li>
+<li><b>It will end.</b> Lambda closes environments every few hours, even busy ones.</li></ol>
+<p>So the cache is a bonus. The code must also work when it is empty. Anything you need to keep goes into DynamoDB, S3 or another store.</p>
+<h2>If Init is slow</h2>
+<p>Init has a limit of 10 seconds. Import only what you need, because a big package makes it slower. If users must never wait for a cold start, <b>provisioned concurrency</b> keeps a number of environments ready before the requests come.</p>
+<details><summary>Stop and think: you open the connection inside the handler. The code is correct. What does it cost you?</summary><p>Every request opens a new connection, also the warm ones. All requests are slow, not only the first.</p></details>`,
+keep:`Outside the handler: once per environment. Inside: every request. Reuse is a bonus, never a promise.`,
+src:[['Execution environment lifecycle','https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html'],['Best practices for Lambda functions','https://docs.aws.amazon.com/lambda/latest/dg/best-practices.html'],['Lambda function scaling','https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html']],
+test:[
+{k:'write',skill:'1.2.2',q:`Without looking: which code runs in the Init phase and which in the Invoke phase? Name one thing you put outside the handler, and one thing you must never keep there.`,
+ model:`Code outside the handler runs in Init, once per environment. The handler runs in Invoke, on every request. An SDK client or a database connection goes outside. Data of one user or one request must not be kept there, because the next request can see it.`,
+ points:['Init: code outside the handler, once per environment','Invoke: the handler, on every request','Outside: an SDK client or a connection','Never outside: data of one user or request']},
+{k:'pick',skill:'1.2.2',q:`A function has <code>let count = 0</code> outside the handler and adds 1 on every request. During a busy minute the log shows 1, 2, 3, 1, 4, 2, 5. Why does it not simply count up?`,
+ o:['Lambda sets variables back to zero from time to time','The log does not show the requests in their real order','Several environments run at once, each with its own count','The handler must be async before it can change a variable'],a:2,
+ why:['Lambda does not reset one variable. An environment lives or ends as a whole.','Order alone does not explain why 1 and 2 appear twice.','Each environment has its own memory. Here two of them are counting.','Async has nothing to do with it.']},
+{k:'pick',skill:'4.3.2',q:`A shop function has <code>const cart = []</code> at the top of the file. The handler adds the items of the request and returns the cart. Now and then a customer sees items from somebody else. What is the right fix?`,
+ o:['Create the cart inside the handler','Keep the cart in a file in <code>/tmp</code>','Turn on provisioned concurrency','Encrypt the cart with a KMS key'],a:0,
+ why:['Then each request starts with its own empty cart.','Files in /tmp also stay for the next request.','More ready environments are still used again for other customers.','The function would decrypt it and return the same wrong items.']},
+{k:'pick',skill:'2.1.7',from:'Day 3: one-hour sessions',q:`A function assumes a role in another account outside the handler and keeps the credentials in a variable. It works well after a deployment. Later, some environments get expired token errors, and new environments work. Why?`,
+ o:['The execution role lost its permission to assume the role','The other account blocks a caller that comes back too often','Lambda deletes variables while an environment is frozen','The session ended, but Init does not run a second time'],a:3,
+ why:['Then new environments would fail too.','Nothing here limits how often you call. The error says the token is expired.','Variables outside the handler keep their values. That is the reason for this error.','The session lasts an hour at most, and the environment can live longer. The code must renew the credentials before they expire.']}
+]},
+18:{
+ask:`You double the memory of a function. You expect the bill to double. At the end of the month it is lower. How can that be?`,
+read:`
+<h2>One setting for two things</h2>
+<p>Lambda has no setting for CPU. You choose <b>memory</b>, and CPU comes with it, in proportion. Twice the memory means twice the CPU.</p>
+<ul><li>You can choose from <b>128 MB to 10,240 MB</b>, in steps of 1 MB.</li>
+<li>The default is 128 MB, the smallest.</li>
+<li>At <b>1,769 MB</b> a function has the power of one full vCPU.</li></ul>
+<p>So a function can need more memory for two reasons: it runs out of memory, or it is too slow.</p>
+<h2>How the price works</h2>
+<p>You pay for each request, and for <b>memory × time</b>. The unit is the GB-second: one gigabyte for one second.</p>
+<p>More memory makes each second more expensive. But if the function finishes sooner, you pay for fewer seconds. Look at a function that resizes pictures. The numbers are an example:</p>
+<table><thead><tr><th>Memory</th><th>Time</th><th>GB × seconds</th></tr></thead><tbody>
+<tr><td>512 MB</td><td>8.0 s</td><td>0.5 × 8.0 = 4.0</td></tr>
+<tr><td>1,024 MB</td><td>3.6 s</td><td>1 × 3.6 = <b>3.6</b></td></tr>
+<tr><td>2,048 MB</td><td>2.4 s</td><td>2 × 2.4 = 4.8</td></tr></tbody></table>
+<p>With 1,024 MB it is faster <b>and</b> cheaper. The rule: if you double the memory and the time falls by more than half, you pay less. If it falls by exactly half, you pay the same and your users wait half as long.</p>
+<h2>When it does not help</h2>
+<p>CPU only helps code that <b>works</b>. A function that waits three seconds for an answer from another service still waits three seconds with more memory. You just pay more for the waiting.</p>
+<h2>How to find the right number</h2>
+<ol><li>Look at the <code>REPORT</code> line in the log. It shows <code>Memory Size</code>, <code>Max Memory Used</code> and <code>Duration</code>.</li>
+<li>Max Memory Used close to Memory Size: raise the memory before it fails.</li>
+<li>Far below, but slow: the function may still need CPU. Try more memory and measure.</li></ol>
+<p>Do not guess. Run the same event with several sizes and compare time and cost. The open source tool <b>AWS Lambda Power Tuning</b> does this for you. AWS Compute Optimizer can also recommend a size.</p>
+<pre>aws lambda update-function-configuration \\
+  --function-name resize --memory-size 1024</pre>
+<details><summary>Stop and think: Max Memory Used is 90 MB of 512 MB. Should you go down to 128 MB to save money?</summary><p>Not without a test. You would also take away three quarters of the CPU. The function may run so much longer that it costs the same or more.</p></details>`,
+keep:`Memory is also the CPU setting. You pay memory × time, so faster can be cheaper. Waiting does not get faster.`,
+src:[['Configure function memory','https://docs.aws.amazon.com/lambda/latest/dg/configuration-memory.html'],['Best practices for Lambda functions','https://docs.aws.amazon.com/lambda/latest/dg/best-practices.html'],['Lambda quotas','https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html'],['What is Lambda: pricing model','https://docs.aws.amazon.com/lambda/latest/dg/welcome.html']],
+test:[
+{k:'write',skill:'4.3.2',q:`Without looking: what else do you get when you raise a function's memory, how is the running time paid for, and when does more memory not make a function faster?`,
+ model:`You also get more CPU, in proportion to the memory. You pay for memory multiplied by time, in GB-seconds. It does not help a function that mostly waits, for example for an answer from another service.`,
+ points:['More CPU, in proportion','You pay memory × time (GB-seconds)','It does not help when the function mostly waits']},
+{k:'pick',skill:'4.3.2',q:`You run the same event with four memory sizes and write down the time: 256 MB takes 10 s, 512 MB takes 4.4 s, 1,024 MB takes 2.5 s, 2,048 MB takes 1.6 s. Which size has the lowest cost for running time?`,
+ o:['256 MB','512 MB','1,024 MB','2,048 MB'],a:1,
+ why:['0.25 × 10 = 2.5 GB-seconds. The lowest memory is not the lowest cost.','0.5 × 4.4 = 2.2 GB-seconds, the lowest of the four.','1 × 2.5 = 2.5 GB-seconds. It is faster, but it costs more than 512 MB.','2 × 1.6 = 3.2 GB-seconds. The fastest, and the most expensive.']},
+{k:'pick',skill:'4.3.2',q:`A function sends one request to a partner's API, waits about four seconds for the answer, and returns it. It uses almost no CPU. A colleague raises the memory from 256 MB to 1,024 MB. What do you expect?`,
+ o:['About one second, for the same cost','About one second, for a lower cost','About four seconds, for the same cost','About four seconds, for a higher cost'],a:3,
+ why:['More CPU cannot make the partner answer faster.','The time does not fall, so there is nothing to save.','The time stays the same, but each second now costs four times as much.','The function waits as long as before, with four times the memory.']},
+{k:'pick',skill:'2.1.6',from:'Day 7: permissions boundary',q:`A developer's role allows <code>lambda:*</code>. Its permissions boundary allows <code>lambda:GetFunction</code>, <code>lambda:InvokeFunction</code> and all of CloudWatch Logs. Changing the memory with <code>update-function-configuration</code> is denied. No policy has a Deny. Which change lets it through?`,
+ o:['Allow lambda:UpdateFunctionConfiguration in the boundary','Attach AdministratorAccess to the developer\'s role','Allow the action in a session policy when the role is assumed','Allow the action in the execution role of the function'],a:0,
+ why:['The role already gives the action, but the ceiling is too low. Both must allow it.','The role already has every Lambda action. A higher grant does not lift the ceiling.','A session policy is one more limit. It cannot add anything.','That role is for the code in the function. The developer makes this call.']}
+]},
+19:{
+ask:`A customer clicks "Create report" and gets an error after 29 seconds. In the function's log, the same request finished without an error after 40 seconds. Who gave up?`,
+read:`
+<h2>Every function has a time limit</h2>
+<p>The <b>timeout</b> is the longest time one request may run. When it is reached, Lambda stops the code where it is. There is no warning, and what was half done stays half done. The log says:</p>
+<pre>Task timed out after 3.00 seconds</pre>
+<table><thead><tr><th>Setting</th><th>Value</th></tr></thead><tbody>
+<tr><td>Default</td><td><b>3 seconds</b></td></tr>
+<tr><td>Maximum</td><td><b>30 minutes</b> (1,800 seconds)</td></tr></tbody></table>
+<p>The default is short. A function that calls another service often needs more.</p>
+<p>Careful with older material: for years the maximum was <b>15 minutes</b>, and many courses and practice questions still say so. If a question offers 15 but not 30, it was written for the old limit.</p>
+<h2>Who sees the error</h2>
+<table><thead><tr><th>How it was called</th><th>What happens after a timeout</th></tr></thead><tbody>
+<tr><td>The caller waits for the answer</td><td>The caller gets the error and decides whether to try again</td></tr>
+<tr><td>Nobody waits (asynchronous)</td><td>Lambda tries up to two more times by itself</td></tr></tbody></table>
+<p>So the same event can run more than once. Lessons 23 to 25 come back to this.</p>
+<h2>The caller can give up first</h2>
+<p>A second clock runs on the caller's side, and it is often shorter:</p>
+<table><thead><tr><th>Caller</th><th>Waits</th></tr></thead><tbody>
+<tr><td>API Gateway REST API</td><td>29 seconds by default</td></tr>
+<tr><td>API Gateway HTTP API</td><td>30 seconds at most</td></tr>
+<tr><td>Cognito user pool trigger</td><td>5 seconds</td></tr></tbody></table>
+<p>This is the answer to the question. API Gateway stopped waiting and returned a <b>504</b>. The function did not know. It kept running to the end, and you paid for it. A higher function timeout changes nothing here.</p>
+<p>For long work behind an API, do not let the customer wait. Accept the request, answer at once, and do the work in the background.</p>
+<h2>How to choose the number</h2>
+<ol><li>Measure with realistic data, also with the largest input.</li>
+<li>Stay clearly above the normal time. If they are close, one slow day breaks it.</li>
+<li>Do not just take the maximum. If something hangs, you pay until the limit.</li></ol>
+<p>In Node.js, <code>context.getRemainingTimeInMillis()</code> tells your code how much time is left, so it can stop cleanly.</p>
+<details><summary>Stop and think: a function does heavy calculations and times out. What can you change besides the timeout?</summary><p>The memory. More memory means more CPU, so the work can finish before the limit.</p></details>`,
+keep:`3 seconds by default, 30 minutes at most. But the caller has its own clock: a REST API stops waiting after 29 seconds.`,
+src:[['Configure function timeout','https://docs.aws.amazon.com/lambda/latest/dg/configuration-timeout.html'],['Response timeouts for synchronous callers','https://docs.aws.amazon.com/lambda/latest/dg/lambda-services.html'],['Lambda quotas','https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html'],['Retry behaviour','https://docs.aws.amazon.com/lambda/latest/dg/invocation-retries.html'],['Gateway responses: 504','https://docs.aws.amazon.com/apigateway/latest/developerguide/supported-gateway-response-types.html'],['Node.js context object','https://docs.aws.amazon.com/lambda/latest/dg/nodejs-context.html']],
+test:[
+{k:'write',skill:'1.2.2',q:`Without looking: what are the default and the maximum timeout of a function, and what happens after a timeout if the caller was waiting, and if nobody was waiting?`,
+ model:`The default is 3 seconds and the maximum is 30 minutes. If the caller was waiting, it gets the error and must decide whether to try again. If the call was asynchronous, Lambda tries up to two more times.`,
+ points:['Default: 3 seconds','Maximum: 30 minutes (older material says 15)','Caller waiting: it gets the error','Asynchronous: Lambda tries up to two more times']},
+{k:'pick',skill:'1.2.2',q:`A new function calls a weather service. In a quick test it works. The next day the weather service needs five seconds for an answer, and every call to the function fails. Nobody changed any setting since the function was created. What is the first fix?`,
+ o:['Raise the memory, so that the answer comes faster','Move the call to the weather service outside the handler','Raise the function timeout above the 3-second default','Give the execution role access to the weather service'],a:2,
+ why:['The function is waiting, not working. More CPU does not shorten that.','Then it would run only once per environment, and the data would get old.','Five seconds is more than the default. The limit must be clearly above the normal time.','A missing permission would have failed in the first test too.']},
+{k:'pick',skill:'1.2.2',q:`A Cognito user pool calls your pre sign-up function. It looks the user up in a slow system and needs eight seconds. The function timeout is 30 seconds. New users see an error at sign-up. What solves it?`,
+ o:['Make the function answer within 5 seconds','Raise the function timeout to 60 seconds','Let the app call the user pool again after an error','Raise the timeout of the slow system to 30 seconds'],a:0,
+ why:['Cognito waits 5 seconds for a trigger. Only a faster answer helps.','The function is not the one that gives up. Cognito is.','The next try takes eight seconds as well.','That gives the slow system more time, but Cognito still waits only 5 seconds.']},
+{k:'pick',skill:'2.1.6',from:'Day 6: one Allow or two',q:`The function <code>report</code> is in account 2222. Its function policy allows two roles to invoke it: <code>web</code> in account 2222 and <code>partner</code> in account 1111. Neither role has a policy of its own that mentions Lambda. Who can invoke the function?`,
+ o:['Both roles, because the function names them','Only <code>partner</code>, because it is in another account','Neither role, because both need their own Allow','Only <code>web</code>, because it is in the same account'],a:3,
+ why:['That is enough for web. Across two accounts, the caller\'s side must allow it too.','It is the other way round. The other account needs two Allows, and there is only one.','In the same account, one Allow on either side is enough.','web has its one Allow. partner also needs an Allow for lambda:InvokeFunction in account 1111.']}
+]},
+20:{
+ask:`The same function must write to the table <code>orders-dev</code> in one place and to <code>orders-prod</code> in the other. You do not want two versions of the code. Where do you put the name of the table?`,
+read:`
+<h2>Keep the code the same, change the setting</h2>
+<p>An <b>environment variable</b> is a name and a text value that you store with the function, outside the code. The code reads the value when it runs.</p>
+<pre>const TABLE = process.env.TABLE_NAME;   // Node.js
+TABLE = os.environ["TABLE_NAME"]        # Python</pre>
+<p>You deploy the same package twice. The dev function has <code>TABLE_NAME=orders-dev</code>, and the prod function has <code>TABLE_NAME=orders-prod</code>. What you tested is exactly what runs in prod.</p>
+<p>Good uses: table and bucket names, a log level, the address of another service.</p>
+<h2>Three rules</h2>
+<ul><li>All variables together may be <b>4 KB</b> at most.</li>
+<li>A value is plain text. Lambda does not fill in anything inside it.</li>
+<li>Some names are <b>reserved</b>. Lambda sets them, and you cannot. Examples are <code>AWS_REGION</code>, <code>AWS_ACCESS_KEY_ID</code>, <code>AWS_SECRET_ACCESS_KEY</code> and <code>AWS_SESSION_TOKEN</code>.</li></ul>
+<p>You know the last three. This is how the <b>execution role</b> reaches your code: Lambda puts its temporary credentials there, and the SDK finds them.</p>
+<h2>The update trap</h2>
+<p>This command looks as if it adds one variable:</p>
+<pre>aws lambda update-function-configuration \\
+  --function-name orders \\
+  --environment "Variables={LOG_LEVEL=debug}"</pre>
+<p>It does not add. It <b>replaces the whole list</b>. If <code>TABLE_NAME</code> was there before, it is gone. Send all the values each time.</p>
+<h2>A published version is locked</h2>
+<p>When you publish a version of a function, Lambda takes a picture of its code <b>and</b> its settings, with the environment variables. You cannot change them in that version. You change <code>$LATEST</code>, the version you work on, and publish a new one.</p>
+<h2>Not for secrets</h2>
+<p>Lambda always encrypts the variables when it stores them. Still, people who can view the function's settings can normally read the values. For passwords and API keys, AWS recommends <b>Secrets Manager</b>. Put only the <b>name</b> of the secret in the variable. The code gets the value when it runs, and the execution role needs permission for that.</p>
+<details><summary>Stop and think: you read <code>process.env.TABLE_NAME</code> outside the handler. How often does that line run?</summary><p>Once per environment, in the Init phase. The value does not change between requests, so this is the right place.</p></details>`,
+keep:`Same code, different settings: 4 KB in total, no secrets. An update replaces the whole list, and a published version is locked.`,
+src:[['Lambda environment variables','https://docs.aws.amazon.com/lambda/latest/dg/configuration-envvars.html'],['Securing environment variables','https://docs.aws.amazon.com/lambda/latest/dg/configuration-envvars-encryption.html'],['Function versions','https://docs.aws.amazon.com/lambda/latest/dg/configuration-versions.html']],
+test:[
+{k:'write',skill:'1.2.2',q:`Without looking: why do you use environment variables, how large can they be together, and where does a database password belong instead?`,
+ model:`They keep settings outside the code, so the same code runs in dev and prod with different values. All of them together can be 4 KB. A password belongs in Secrets Manager, and the code reads it when it runs.`,
+ points:['Same code, different settings for each place','4 KB for all of them together','A password belongs in Secrets Manager']},
+{k:'pick',skill:'1.2.2',q:`A function has the variables <code>TABLE_NAME</code> and <code>BUCKET</code>. To find an error, someone runs <code>update-function-configuration --environment "Variables={LOG_LEVEL=debug}"</code>. Now every request fails, because the table name is undefined. Why?`,
+ o:['The new variable took the last free place in the 4 KB','The command replaced the list, so the others are gone','Variables can be read again only after a new deployment','The log level debug hides the values of other variables'],a:1,
+ why:['Three short values are far below 4 KB, and nothing is dropped to make room.','Variables is written as a whole. Values that you do not send are removed.','A change to the settings needs no new code.','A log level changes what is written to the log, not what the code can read.']},
+{k:'pick',skill:'3.1.1',q:`Production runs the published version 7 of a function. Its variable <code>API_URL</code> must change. The code stays the same. What do you do?`,
+ o:['Change the variable in version 7 and wait a minute','Change the code to hold the URL, and update version 7','Delete version 7 and publish it again with the same number','Change it in <code>$LATEST</code>, publish version 8, and use that'],a:3,
+ why:['The settings of a published version are locked, with the variables.','The code of a published version is locked as well, and the URL does not belong there.','Lambda never uses a version number twice.','You can change only $LATEST. A new version holds the new value.']},
+{k:'pick',skill:'2.1.3',from:'Day 1: credentials in the environment',q:`A function must write to a bucket in a partner's account. A developer wants to store the partner's access key in the function's variables as <code>AWS_ACCESS_KEY_ID</code> and <code>AWS_SECRET_ACCESS_KEY</code>. What do you tell them?`,
+ o:['Lambda reserves these names. Assume a role in the partner\'s account','It works, if the variables are encrypted with a customer managed key','It works, but <code>AWS_SESSION_TOKEN</code> must be set to the partner\'s token','The SDK ignores these names in Lambda, so use other names for the key'],a:0,
+ why:['Lambda fills them with the credentials of the execution role. For the other account, use a role and temporary credentials.','Encryption does not free the names. They stay reserved.','That name is reserved too, and a long-term key has no session token.','The SDK does read them. That is how it finds the execution role. And a long-term key does not belong in a variable.']}
 ]}
 };

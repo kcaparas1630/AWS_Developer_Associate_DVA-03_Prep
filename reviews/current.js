@@ -5,7 +5,7 @@
  * Questions are reworded from the original so they can't be answered from memory of the options.
  */
 window.REVIEW = {
-  generated: '2026-12-27',
+  generated: '2026-12-28',
   items: [
     { from: 'L1', missedOn: '2026-12-14', line: 'L1 | quiz Q3 (ECS task role vs execution role)',
       q: 'An ECS task pulls its image without problems, but the app\'s S3 calls get AccessDenied. Which role is missing the permission, and what is the other ECS role for?',
@@ -113,6 +113,27 @@ window.REVIEW = {
       points: [
         { p: 'worker-3 is a session name, not an identity with policies', why: 'The last part of an assumed-role ARN is a label chosen when the role was assumed.' },
         { p: 'The role is billing-job, and the permission goes there', why: 'The name right after assumed-role is always the role.' },
-        { p: 'The change applies to both workers', why: 'Every session of a role has the permissions of that role.' } ] }
+        { p: 'The change applies to both workers', why: 'Every session of a role has the permissions of that role.' } ] },
+    { from: 'D04', missedOn: '2026-12-27', line: 'D04 | task role assumes a cross-account role for 3 hours',
+      q: 'On a laptop, with an IAM user\'s keys, a script assumes a partner\'s role for 3 hours and works. The same script in an ECS task fails at AssumeRole. The partner\'s role trusts both callers and was not changed. Why does only the task fail, and what do you change in the script?',
+      model: 'The IAM user is not a role, so the role\'s own maximum session counts and 3 hours is fine. In the task, the script already runs with the task role. Role to role is chaining, with a limit of 1 hour, and asking for more is an error. Ask for 1 hour at most, and assume the role again before it ends.',
+      points: [
+        { p: 'The IAM user is not chaining, so the role\'s maximum counts', why: 'The caller decides which limit applies, not the script and not the partner.' },
+        { p: 'The task already uses a role, so this is chaining: 1 hour at most', why: 'Code in ECS, Lambda or EC2 with a role always chains when it assumes another role.' },
+        { p: 'Ask for 1 hour or less, and assume the role again for longer work', why: 'AWS refuses a longer request. Raising the maximum on the partner\'s role does not help.' } ] },
+    { from: 'D06', missedOn: '2026-12-27', line: 'D06 | cross-account SQS send: queue policy missing',
+      q: 'Your team owns an SQS queue. A partner wants its app, which runs as a role in the partner\'s own AWS account, to send messages to it. Write down what your team must set up and what the partner must set up. Which part could you leave out if the app ran in your account?',
+      model: 'Your team adds a queue policy that names the partner\'s role as Principal and allows sqs:SendMessage. The partner adds an identity-based policy to its role that allows sqs:SendMessage on your queue. In one account, one of the two would be enough.',
+      points: [
+        { p: 'You: a queue policy with the partner\'s role as Principal', why: 'Only the owner of the queue can let another account in. This was the missing half in the question you missed.' },
+        { p: 'Partner: an Allow for sqs:SendMessage on its own role', why: 'Your policy cannot decide what the partner\'s roles may do.' },
+        { p: 'Same account: one of the two is enough', why: 'Two Allows are needed only when two accounts are involved.' } ] },
+    { from: 'D06', missedOn: '2026-12-27', line: 'D06 | which policy contains a Principal',
+      q: 'A colleague writes a policy to let the IAM group "support" read a bucket. The statement has a Principal with the ARN of the group. AWS refuses it on the group, and it also refuses it as a bucket policy. Explain both errors and give a version that works.',
+      model: 'On the group, the policy is identity-based, and such a policy may not have a Principal. In the bucket policy a Principal is required, but a group cannot be one. The simple fix: remove the Principal and attach the policy to the group.',
+      points: [
+        { p: 'Attached to a group = identity-based, so no Principal is allowed', why: 'The group\'s users are the "who" already.' },
+        { p: 'A bucket policy needs a Principal, but a group cannot be a principal', why: 'Users, roles, accounts and services can be named there. A group is only a way to give permissions to users.' },
+        { p: 'Fix: drop the Principal and attach the policy to the group', why: 'In the same account, one Allow on the identity side is enough.' } ] }
   ]
 };

@@ -53,11 +53,13 @@
 <tr><td>ABAC</td><td>Attribute-based access control: access decided by tags, for example <code>${aws:PrincipalTag/team}</code>.</td></tr>
 </table>
 
-<h2>Sign-in for app users <span class="tag">Days 13–14</span></h2>
+<h2>Sign-in for app users <span class="tag">Days 13–15</span></h2>
 <table>
 <tr><th style="width:28%">Term</th><th>Meaning</th></tr>
 <tr><td>User pool (Cognito)</td><td>A user directory with sign-up and sign-in for your app. It returns tokens, not AWS credentials.</td></tr>
-<tr><td>Identity pool (Cognito)</td><td>The part of Cognito that gives app users temporary AWS credentials.</td></tr>
+<tr><td>Identity pool (Cognito)</td><td>The part of Cognito that gives app users temporary AWS credentials. It takes a token and returns credentials for an IAM role.</td></tr>
+<tr><td>Guest access</td><td>An identity pool option: users who have not signed in get credentials for a separate, unauthenticated role with few rights.</td></tr>
+<tr><td>Identity ID</td><td>A user's ID in an identity pool. In a policy: <code>${cognito-identity.amazonaws.com:sub}</code>. Not the <code>sub</code> from the user pool.</td></tr>
 <tr><td>App client</td><td>An app registered in a user pool. Browser and mobile apps use one without a client secret.</td></tr>
 <tr><td>Lambda trigger (Cognito)</td><td>Your function, called by the user pool at a fixed moment, such as pre sign-up or post confirmation.</td></tr>
 <tr><td>JWT</td><td>JSON Web Token: signed text with claims. Anyone can read it, so check the signature and keep secrets out.</td></tr>
@@ -65,5 +67,31 @@
 <tr><td>Access token</td><td>Says what the user may do (scopes, groups). This is the token for APIs. Lasts 1 hour by default.</td></tr>
 <tr><td>Refresh token</td><td>Sent to Cognito to get new ID and access tokens. Lasts 30 days by default.</td></tr>
 <tr><td>Scope</td><td>A named right inside an access token, for example <code>orders/write</code>.</td></tr>
+</table>
+
+<h2>Federation <span class="tag">Day 16</span></h2>
+<table>
+<tr><th style="width:28%">Term</th><th>Meaning</th></tr>
+<tr><td>Federation</td><td>AWS trusts another system to check the login, and gives temporary credentials for a role.</td></tr>
+<tr><td>Identity provider (IdP)</td><td>The system that checks the login and signs a proof, such as a company directory, Google or GitHub.</td></tr>
+<tr><td>SAML assertion</td><td>The signed proof from a SAML 2.0 provider. Exchanged with <code>AssumeRoleWithSAML</code>.</td></tr>
+<tr><td>Web identity (OIDC)</td><td>Federation with a token (JWT) from an OpenID Connect provider. Exchanged with <code>AssumeRoleWithWebIdentity</code>.</td></tr>
+<tr><td><code>Federated</code> principal</td><td>The entry in a role's trust policy that names the identity provider.</td></tr>
+<tr><td>IAM Identity Center</td><td>The AWS service for signing employees in to many AWS accounts.</td></tr>
+</table>
+
+<h2>Lambda basics <span class="tag">Days 17–20</span></h2>
+<table>
+<tr><th style="width:28%">Term</th><th>Meaning</th></tr>
+<tr><td>Execution environment</td><td>The isolated place where a function runs. It handles one request at a time and can be used again.</td></tr>
+<tr><td>Init phase</td><td>Runs the code outside the handler, once per environment. Limit: 10 seconds.</td></tr>
+<tr><td>Invoke phase</td><td>Runs the handler, on every request.</td></tr>
+<tr><td>Cold start / warm start</td><td>A request that waits for Init, and a request that finds a ready environment.</td></tr>
+<tr><td>Provisioned concurrency</td><td>A number of environments that Lambda prepares before requests come.</td></tr>
+<tr><td>Memory (Lambda)</td><td>128 MB to 10,240 MB. It also sets the CPU: 1,769 MB equals one vCPU.</td></tr>
+<tr><td>GB-second</td><td>The unit for paying running time: memory in GB × seconds.</td></tr>
+<tr><td>Timeout (Lambda)</td><td>The longest time one request may run. Default 3 seconds, maximum 30 minutes. Older material says 15 minutes.</td></tr>
+<tr><td>Environment variable (Lambda)</td><td>A setting stored with the function, outside the code. All together 4 KB at most.</td></tr>
+<tr><td>Published version</td><td>A locked copy of a function's code and settings. You change only <code>$LATEST</code>.</td></tr>
 </table>
 </main></body></html>
